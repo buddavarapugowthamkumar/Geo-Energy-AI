@@ -1,6 +1,6 @@
-# AI-Powered Solar & Wind Deployment Intelligence Platform
+# GeoEnergy AI - Solar & Wind Deployment Intelligence Platform
 
-A comprehensive geospatial AI planning and resource suitability forecasting application designed for the deployment of solar, wind, and hybrid clean energy systems. This platform enables renewable energy planners, GIS analysts, project managers, and administrators to locate, analyze, score, and optimize clean energy sites globally.
+**GeoEnergy AI** is a comprehensive geospatial AI planning and resource suitability forecasting application designed for the deployment of solar, wind, and hybrid clean energy systems. Using **Smart Renewable Energy Intelligence**, this platform enables renewable energy planners, GIS analysts, project managers, and administrators to locate, analyze, score, and optimize clean energy sites globally.
 
 ---
 
