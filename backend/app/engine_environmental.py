@@ -1,156 +1,450 @@
 import math
 import random
+import urllib.request
+import urllib.parse
+import json
 from typing import Dict, Any
 
-def get_environmental_and_gis_data(lat: float, lon: float) -> Dict[str, Any]:
-    """
-    Simulates high-fidelity geospatial and environmental analytics specifically tailored
-    to Indian renewable energy hotspots (Rajasthan, Gujarat, Tamil Nadu, Ladakh, Karnataka, etc.)
-    by generating deterministic physical and GIS factors based on latitude/longitude.
-    """
+def fetch_nominatim_reverse(lat: float, lon: float) -> Dict[str, Any]:
+    url = f"https://nominatim.openstreetmap.org/reverse?lat={lat}&lon={lon}&format=json&accept-language=en"
+    req = urllib.request.Request(
+        url, 
+        headers={"User-Agent": "SolarWindPlatform/1.0 (contact: admin@solarwindplatform.com)"}
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=3) as res:
+            data = json.loads(res.read().decode('utf-8'))
+            addr = data.get("address", {})
+            return {
+                "country": addr.get("country", ""),
+                "state": addr.get("state", addr.get("region", "")),
+                "district": addr.get("state_district", addr.get("county", addr.get("district", ""))),
+                "city": addr.get("city", addr.get("town", addr.get("village", addr.get("suburb", addr.get("municipality", ""))))),
+                "postcode": addr.get("postcode", ""),
+                "display_name": data.get("display_name", f"{lat:.4f}, {lon:.4f}")
+            }
+    except Exception:
+        return {}
+
+def fetch_open_meteo_elevation(lat: float, lon: float) -> Any:
+    url = f"https://api.open-meteo.com/v1/elevation?latitude={lat}&longitude={lon}"
+    req = urllib.request.Request(url, headers={"User-Agent": "SolarWindPlatform/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=2) as res:
+            data = json.loads(res.read().decode('utf-8'))
+            elevations = data.get("elevation", [])
+            if elevations:
+                return float(elevations[0])
+    except Exception:
+        pass
+    return None
+
+def fetch_open_meteo_weather(lat: float, lon: float) -> Dict[str, Any]:
+    url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}"
+        f"&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,pressure_msl,cloud_cover,visibility,wind_speed_10m,wind_direction_10m"
+        f"&daily=sunrise,sunset,uv_index_max&timezone=auto"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "SolarWindPlatform/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=3) as res:
+            data = json.loads(res.read().decode('utf-8'))
+            curr = data.get("current", {})
+            daily = data.get("daily", {})
+            
+            sunrise = daily.get("sunrise", [None])[0]
+            sunset = daily.get("sunset", [None])[0]
+            uv_arr = daily.get("uv_index_max", [None])
+            
+            return {
+                "temperature": curr.get("temperature_2m"),
+                "apparent_temperature": curr.get("apparent_temperature"),
+                "humidity": curr.get("relative_humidity_2m"),
+                "pressure": curr.get("pressure_msl"),
+                "rainfall": curr.get("rain"),
+                "cloud_cover": curr.get("cloud_cover"),
+                "visibility": curr.get("visibility"),
+                "wind_speed": curr.get("wind_speed_10m"),
+                "wind_direction": curr.get("wind_direction_10m"),
+                "sunrise": sunrise.split("T")[1] if sunrise else None,
+                "sunset": sunset.split("T")[1] if sunset else None,
+                "uv_index": uv_arr[0] if uv_arr else None
+            }
+    except Exception:
+        return {}
+
+def simulate_location_details(lat: float, lon: float) -> Dict[str, Any]:
+    coord_hash = int(abs(lat * 1000) + abs(lon * 1000))
+    random.seed(coord_hash)
     
+    # India Coordinates
+    if 8.0 <= lat <= 38.0 and 68.0 <= lon <= 98.0:
+        country = "India"
+        states = ["Rajasthan", "Gujarat", "Tamil Nadu", "Ladakh", "Karnataka", "Andhra Pradesh", "Maharashtra", "Madhya Pradesh"]
+        state = states[coord_hash % len(states)]
+        district = f"{state} District {coord_hash % 7 + 1}"
+        city = f"{state} City {coord_hash % 5 + 1}"
+    # US Coordinates
+    elif 24.0 <= lat <= 49.0 and -125.0 <= lon <= -66.0:
+        country = "United States"
+        states = ["California", "Texas", "Nevada", "Arizona", "Colorado", "New Mexico", "Oregon", "Washington"]
+        state = states[coord_hash % len(states)]
+        district = f"{state} County {coord_hash % 9 + 1}"
+        city = f"{state} City {coord_hash % 4 + 1}"
+    # Europe/Australia/etc.
+    elif 35.0 <= lat <= 60.0 and -10.0 <= lon <= 30.0:
+        country = "Germany"
+        state = "Bavaria"
+        district = "Oberbayern"
+        city = "Munich"
+    elif -40.0 <= lat <= -10.0 and 110.0 <= lon <= 155.0:
+        country = "Australia"
+        state = "New South Wales"
+        district = "West Sydney"
+        city = "Sydney"
+    else:
+        country = "Global Grid"
+        state = f"Zone {int(lat // 10)}"
+        district = f"Sector {int(lon // 10)}"
+        city = f"Node {coord_hash % 100}"
+        
+    postcode = f"{coord_hash % 90000 + 10000}"
+    display_name = f"{city}, {district}, {state}, {country}, {postcode}"
+    
+    return {
+        "country": country,
+        "state": state,
+        "district": district,
+        "city": city,
+        "postcode": postcode,
+        "display_name": display_name
+    }
+
+def simulate_weather_details(lat: float, lon: float) -> Dict[str, Any]:
+    coord_hash = int(abs(lat * 1000) + abs(lon * 1000))
+    random.seed(coord_hash)
+    
+    lat_rad = math.radians(lat)
+    base_temp = 32.0 * math.cos(lat_rad) - (abs(lat) * 0.15)
+    temp = round(base_temp + random.uniform(-5.0, 5.0), 1)
+    apparent_temp = round(temp + random.uniform(-2.0, 3.0), 1)
+    
+    humidity = int(50 + 30 * math.sin(lat_rad * 3.0) + random.randint(-10, 10))
+    humidity = max(10, min(100, humidity))
+    
+    pressure = round(1013.25 - (100 * math.sin(lat_rad)) + random.uniform(-5.0, 5.0), 1)
+    rainfall = round(max(0.0, (humidity - 50.0) * 0.3 + random.uniform(-1.0, 5.0)), 1)
+    cloud_cover = round(max(0.0, min(100.0, humidity * 0.8 + random.uniform(-15.0, 15.0))), 1)
+    visibility = int(max(1000, 15000 - (cloud_cover * 100) - (rainfall * 500)))
+    
+    wind_speed = round(3.5 + 4.0 * abs(math.sin(lat * 0.25) * math.cos(lon * 0.25)) + random.uniform(0.0, 3.0), 2)
+    wind_direction = int((180 + 45 * math.sin(lat * 4.0)) % 360)
+    
+    sunrise = "05:45"
+    sunset = "18:30"
+    uv_index = round(max(1.0, 12.0 * math.cos(lat_rad) - (cloud_cover * 0.05)), 1)
+    
+    return {
+        "temperature": temp,
+        "apparent_temperature": apparent_temp,
+        "humidity": humidity,
+        "pressure": pressure,
+        "rainfall": rainfall,
+        "cloud_cover": cloud_cover,
+        "visibility": visibility,
+        "wind_speed": wind_speed,
+        "wind_direction": wind_direction,
+        "sunrise": sunrise,
+        "sunset": sunset,
+        "uv_index": uv_index
+    }
+
+def get_environmental_and_gis_data(lat: float, lon: float) -> Dict[str, Any]:
     # 1. Deterministic pseudo-random seed based on coordinate hash to ensure consistency
     coord_hash = int(abs(lat * 10000) + abs(lon * 10000))
     random.seed(coord_hash)
     
-    # Identify Region/State based on coordinates mapping
-    region_name = "India Coordinates"
-    terrain_type = "Rolling Plains"
-    nearest_highway = "National Highway 44 (NH44)"
+    # 2. Call live APIs (Nominatim, Open-Meteo elevation and weather)
+    loc_details = fetch_nominatim_reverse(lat, lon)
+    sim_loc = None
+    for key in ["country", "state", "district", "city", "postcode", "display_name"]:
+        if not loc_details.get(key):
+            if sim_loc is None:
+                sim_loc = simulate_location_details(lat, lon)
+            loc_details[key] = sim_loc[key]
+        
+    elevation = fetch_open_meteo_elevation(lat, lon)
+    if elevation is None:
+        elevation = round(150.0 + (coord_hash % 900) + random.uniform(-50.0, 50.0), 1)
+        
+    weather = fetch_open_meteo_weather(lat, lon)
+    sim_weather = None
+    for key in ["temperature", "apparent_temperature", "humidity", "pressure", "rainfall", "cloud_cover", "visibility", "wind_speed", "wind_direction", "sunrise", "sunset", "uv_index"]:
+        if weather.get(key) is None:
+            if sim_weather is None:
+                sim_weather = simulate_weather_details(lat, lon)
+            weather[key] = sim_weather[key]
+        
+    # Extract weather variables
+    temp = weather["temperature"]
+    apparent_temp = weather["apparent_temperature"]
+    humidity = weather["humidity"]
+    pressure = weather["pressure"]
+    rainfall = weather["rainfall"]
+    cloud_cover = weather["cloud_cover"]
+    visibility = weather["visibility"]
+    wind_speed = weather["wind_speed"]
+    wind_direction = weather["wind_direction"]
+    sunrise = weather["sunrise"]
+    sunset = weather["sunset"]
+    uv_index = weather["uv_index"]
     
-    # 2. Check region profiles
-    # Ladakh (Leh) region (~32°N to 36°N, 75°E to 79°E)
-    if 32.0 <= lat <= 36.0 and 75.0 <= lon <= 79.0:
-        region_name = "Ladakh Cold Desert"
-        elevation = 3500.0 + random.uniform(-100.0, 100.0)
-        land_slope = 18.5 + random.uniform(-5.0, 5.0)
-        vegetation_index = 0.05
-        solar_irradiance = 5.8 # Thin atmosphere, high solar potential
-        wind_speed = 5.2 + random.uniform(-1.0, 1.0)
-        temperature = 8.5 # Cold temperatures
-        rainfall = 110.0 # Cold desert, low rainfall
-        cloud_cover = 10.0
-        terrain_type = "High Mountain Desert"
-        nearest_highway = "Leh-Manali Highway (NH3)"
-        
-    # Rajasthan desert region (~24°N to 30°N, 69°E to 76°E)
-    elif 24.0 <= lat <= 30.0 and 69.0 <= lon <= 76.0:
-        region_name = "Rajasthan Desert Zone"
-        elevation = 210.0 + random.uniform(-50.0, 50.0)
-        land_slope = 0.7 + random.uniform(-0.3, 0.5)
-        vegetation_index = 0.09
-        solar_irradiance = 6.3 # Extremely high desert GHI
-        wind_speed = 4.1 + random.uniform(-0.8, 0.8)
-        temperature = 35.2
-        rainfall = 140.0 # Extremely dry
-        cloud_cover = 7.0
-        terrain_type = "Sandy Desert"
-        nearest_highway = "National Highway 15 (NH15)"
-        
-    # Gujarat coastal/salt flat region (~20°N to 24.5°N, 68°E to 74°E)
-    elif 20.0 <= lat <= 24.5 and 68.0 <= lon <= 74.0:
-        region_name = "Gujarat Kutch Plains"
-        elevation = 35.0 + random.uniform(-15.0, 20.0)
-        land_slope = 0.4 + random.uniform(-0.2, 0.3)
-        vegetation_index = 0.12
-        solar_irradiance = 5.9
-        wind_speed = 7.2 + random.uniform(-1.2, 1.2) # High coastal winds
-        temperature = 31.5
-        rainfall = 420.0
-        cloud_cover = 15.0
-        terrain_type = "Salt Flats / Saline Clay"
-        nearest_highway = "National Highway 8A (NH8A)"
-        
-    # Tamil Nadu windy region (~8°N to 12.5°N, 76.5°E to 79.5°E)
-    elif 8.0 <= lat <= 12.5 and 76.5 <= lon <= 79.5:
-        region_name = "Tamil Nadu Coastal Pass"
-        elevation = 55.0 + random.uniform(-20.0, 40.0)
-        land_slope = 1.1 + random.uniform(-0.4, 0.6)
-        vegetation_index = 0.38
-        solar_irradiance = 5.1
-        wind_speed = 8.4 + random.uniform(-1.5, 1.5) # Exceptional pass/monsoon wind speed
-        temperature = 28.5
-        rainfall = 910.0
-        cloud_cover = 32.0
-        terrain_type = "Savanna Scrubland"
-        nearest_highway = "National Highway 7 (NH7)"
-        
-    # Default South/Central India (Karnataka, Andhra Pradesh, Maharashtra, MP, Telangana)
+    # 3. Simulate high-fidelity solar/wind resources globally
+    # Solar GHI in kWh/m2/day.
+    lat_rad = math.radians(lat)
+    base_ghi = 1.8 + 5.2 * math.cos(lat_rad)
+    solar_irradiance = base_ghi * (1.0 - 0.7 * (cloud_cover / 100.0) ** 1.5)
+    solar_irradiance = round(max(1.0, min(8.0, solar_irradiance)), 2)
+    
+    # Peak Sun Hours matches GHI numerically
+    peak_sun_hours = solar_irradiance
+    
+    # Aspect (degrees): direction slope faces (0 = North, 90 = East, 180 = South, 270 = West)
+    aspect = round((coord_hash % 8) * 45.0, 1)
+    
+    # Solar Radiation sub-models (DNI & DHI)
+    # Clearness Index (kt) derived from cloud cover
+    kt = round(0.85 - 0.65 * (cloud_cover / 100.0) ** 1.5, 3)
+    kt = max(0.1, min(0.85, kt))
+    
+    # Diffuse Fraction (df) - Orgill and Hollands model
+    if kt < 0.35:
+        df = 1.0 - 0.249 * kt
+    elif kt < 0.75:
+        df = 1.557 - 1.84 * kt
     else:
-        region_name = "Deccan Plateau Hub"
-        elevation = 550.0 + random.uniform(-150.0, 150.0)
-        land_slope = 2.5 + random.uniform(-1.0, 1.5)
-        vegetation_index = 0.28
-        solar_irradiance = 5.6
-        wind_speed = 6.2 + random.uniform(-1.0, 1.0) # High-altitude plateau wind
-        temperature = 27.0
-        rainfall = 760.0
-        cloud_cover = 28.0
-        terrain_type = "Rocky Clay Plains"
-        nearest_highway = "National Highway 4 (NH4)"
-
-    # --- Infrastructure Grid Calculations ---
-    # Simulate infrastructure networks relative to coordinates
-    lat_road_dist = abs(lat - round(lat / 0.15) * 0.15) * 111.0
-    lon_road_dist = abs(lon - round(lon / 0.15) * 0.15) * 111.0 * math.cos(math.radians(lat))
-    distance_to_road = max(0.04, min(lat_road_dist, lon_road_dist) + random.uniform(-0.02, 0.02))
+        df = 0.177
+        
+    df = max(0.15, min(0.95, df))
     
-    lat_grid_dist = abs(lat - round(lat / 0.25) * 0.25) * 111.0
-    lon_grid_dist = abs(lon - round(lon / 0.25) * 0.25) * 111.0 * math.cos(math.radians(lat))
-    distance_to_transmission = max(0.08, min(lat_grid_dist, lon_grid_dist) + random.uniform(-0.04, 0.04))
+    # Diffuse Horizontal Irradiance (DHI) in kWh/m2/day
+    dhi = round(solar_irradiance * df, 2)
     
-    distance_to_substation = distance_to_transmission * 1.4 + distance_to_road * 0.9 + random.uniform(0.3, 1.5)
-    nearest_urban_area = max(1.8, 25.0 * abs(math.sin(lat * 0.6) * math.cos(lon * 0.6)) + random.uniform(0.0, 8.0))
-
-    # --- Constraint check against Indian national protected reserves ---
+    # Direct Horizontal Irradiance (I_b)
+    direct_horizontal = max(0.0, solar_irradiance - dhi)
+    
+    # Zenith Cosine for solar noon on average. Zenith ~ latitude.
+    cos_zenith = math.cos(math.radians(lat))
+    if cos_zenith < 0.15: # prevent division by zero or extreme spikes near poles
+        cos_zenith = 0.15
+        
+    # Direct Normal Irradiance (DNI) in kWh/m2/day
+    dni = round(direct_horizontal / cos_zenith, 2)
+    
+    # Air Density (kg/m3)
+    air_density = round(1.225 * math.exp(-0.000115 * elevation) * (288.15 / (273.15 + temp)), 3)
+    
+    # Slope (degrees)
+    is_mountainous = elevation > 1000.0
+    if is_mountainous:
+        land_slope = round(6.0 + (elevation / 500.0) + random.uniform(-2.0, 6.0), 2)
+    else:
+        land_slope = round(0.4 + (elevation / 1000.0) * 2.5 + random.uniform(-0.2, 0.8), 2)
+    land_slope = max(0.1, land_slope)
+    
+    # NDVI vegetation index (0.0 to 1.0)
+    base_ndvi = 0.75 - (abs(lat) * 0.01)
+    rainfall_factor = min(1.0, rainfall / 100.0)
+    ndvi = base_ndvi * 0.5 + rainfall_factor * 0.4 + random.uniform(-0.1, 0.1)
+    ndvi = round(max(0.01, min(0.99, ndvi)), 2)
+    
+    # Land Cover classification
+    if ndvi > 0.6:
+        land_cover = "Dense Forest"
+    elif ndvi > 0.35:
+        land_cover = "Grassland / Agricultural"
+    elif ndvi > 0.15:
+        land_cover = "Scrub / Shrubland"
+    elif elevation > 3000.0 and temp < 10.0:
+        land_cover = "Alpine Tundra / Rocky"
+    else:
+        land_cover = "Barren Desert / Sandy"
+        
+    # Terrain Type
+    if land_slope > 15.0:
+        terrain_type = "Steep Mountainous"
+    elif land_slope > 8.0:
+        terrain_type = "Hilly Terrain"
+    elif elevation > 2000.0 and land_slope < 5.0:
+        terrain_type = "High Altitude Plateau"
+    elif land_cover == "Barren Desert / Sandy":
+        terrain_type = "Sandy Desert Plain"
+    else:
+        terrain_type = "Flat Plains"
+        
+    # Land areas percentage
+    if land_cover == "Dense Forest":
+        forest_area_pct = round(60.0 + ndvi * 30.0, 1)
+        agricultural_area_pct = round(random.uniform(0.0, 5.0), 1)
+        rocky_area_pct = round(land_slope * 1.5, 1)
+    elif land_cover == "Grassland / Agricultural":
+        forest_area_pct = round(random.uniform(5.0, 15.0), 1)
+        agricultural_area_pct = round(40.0 + ndvi * 40.0, 1)
+        rocky_area_pct = round(land_slope * 0.8, 1)
+    elif land_cover == "Barren Desert / Sandy":
+        forest_area_pct = 0.0
+        agricultural_area_pct = 0.0
+        rocky_area_pct = round(20.0 + land_slope * 2.0, 1)
+    else: # Alpine/Scrub
+        forest_area_pct = round(random.uniform(0.0, 10.0), 1)
+        agricultural_area_pct = round(random.uniform(0.0, 10.0), 1)
+        rocky_area_pct = round(30.0 + land_slope * 3.0, 1)
+        
+    water_bodies_pct = round(0.5 + 4.0 * abs(math.sin(lat * 0.15) * math.cos(lon * 0.15)) + random.uniform(0.1, 1.2), 1)
+    
+    # Normalize percentages to not exceed 95%
+    total_pct = forest_area_pct + agricultural_area_pct + rocky_area_pct + water_bodies_pct
+    if total_pct > 95.0:
+        scale = 95.0 / total_pct
+        forest_area_pct = round(forest_area_pct * scale, 1)
+        agricultural_area_pct = round(agricultural_area_pct * scale, 1)
+        rocky_area_pct = round(rocky_area_pct * scale, 1)
+        water_bodies_pct = round(water_bodies_pct * scale, 1)
+        
+    # Infrastructure grid distance simulations
+    distance_to_road = max(0.05, abs(math.sin(lat * 6.5) * math.cos(lon * 6.5)) * 8.0 + random.uniform(-0.02, 0.02))
+    distance_to_highway = distance_to_road + max(0.5, abs(math.sin(lat * 3.1)) * 22.0)
+    distance_to_railway = max(0.8, abs(math.sin(lat * 1.8) * math.sin(lon * 1.8)) * 45.0)
+    
+    # Coastal detection
+    is_coastal = (water_bodies_pct > 3.0) or (abs(lon) > 175.0)
+    if is_coastal:
+        distance_to_port = max(5.0, 15.0 + random.uniform(0.0, 20.0))
+    else:
+        distance_to_port = 80.0 + abs(math.sin(lat * 0.5)) * 300.0
+        
+    distance_to_airport = 12.0 + abs(math.sin(lat + lon)) * 95.0
+    distance_to_transmission = max(0.05, abs(math.sin(lat * 8.2) * math.cos(lon * 8.2)) * 12.0)
+    distance_to_substation = distance_to_transmission * 1.6 + distance_to_road * 0.7 + random.uniform(0.2, 1.2)
+    distance_to_water = max(0.05, abs(math.sin(lat * 12.0) * math.sin(lon * 12.0)) * 10.0)
+    
+    # Protected centers global list
     protected_centers = [
-        (26.8, 70.9, "Desert National Park (Rajasthan)"),
-        (21.1, 70.8, "Gir Forest National Park (Gujarat)"),
-        (11.5, 76.6, "Mudumalai Biosphere Reserve (Tamil Nadu)"),
-        (33.9, 77.3, "Hemis National Park (Ladakh)")
+        (26.8, 70.9, "Desert National Park (India)"),
+        (21.1, 70.8, "Gir Forest National Park (India)"),
+        (11.5, 76.6, "Mudumalai Biosphere Reserve (India)"),
+        (33.9, 77.3, "Hemis National Park (Ladakh)"),
+        (44.4, -110.5, "Yellowstone National Park (USA)"),
+        (-3.0, -60.0, "Amazon Rainforest Reserve (Brazil)"),
+        (-2.1, 34.8, "Serengeti National Park (Tanzania)"),
+        (-18.2, 147.7, "Great Barrier Reef Marine Park (Australia)"),
+        (35.8, 137.6, "Chubu-Sangaku National Park (Japan)"),
+        (46.8, 9.8, "Swiss National Park (Switzerland)")
     ]
     in_protected_zone = False
+    protected_park_name = ""
     for p_lat, p_lon, park_name in protected_centers:
         dist = math.sqrt((lat - p_lat)**2 + (lon - p_lon)**2) * 111.0
-        if dist < 35.0: # within 35km radius
+        if dist < 40.0:
             in_protected_zone = True
+            protected_park_name = park_name
             break
-
-    # Water proximity check (simulating major rivers/coastline in India)
-    near_water_bodies = False
-    if region_name == "Gujarat Kutch Plains" and lat < 22.5: # Gulf of Kutch proximity
-        near_water_bodies = True
-    elif region_name == "Tamil Nadu Coastal Pass" and lon > 78.5: # Bay of Bengal proximity
-        near_water_bodies = True
+            
+    on_agricultural_land = (land_cover == "Grassland / Agricultural" and land_slope < 4.0)
+    near_water_bodies = (distance_to_water < 0.6)
+    
+    # Qualitative categorizations
+    power_grid_availability = "Yes" if distance_to_transmission < 10.0 else "No"
+    
+    if land_slope < 3.0 and distance_to_road < 1.0:
+        construction_accessibility = "Easy"
+    elif land_slope < 10.0 and distance_to_road < 5.0:
+        construction_accessibility = "Moderate"
+    else:
+        construction_accessibility = "Challenging"
         
-    on_agricultural_land = False
-    if land_slope < 3.0 and elevation < 400.0 and vegetation_index > 0.35 and not in_protected_zone:
-        on_agricultural_land = True
-
+    # Risks
+    flood_risk = "Low"
+    if near_water_bodies and elevation < 80.0:
+        flood_risk = "High"
+    elif elevation < 120.0 or distance_to_water < 1.5:
+        flood_risk = "Medium"
+        
+    earthquake_risk = "Low"
+    if land_slope > 14.0 or (25.0 <= lat <= 38.0 and 70.0 <= lon <= 96.0):
+        earthquake_risk = "High"
+    elif land_slope > 6.0:
+        earthquake_risk = "Medium"
+        
+    environmental_sensitivity = "Low"
+    if in_protected_zone or forest_area_pct > 35.0:
+        environmental_sensitivity = "High"
+    elif on_agricultural_land or near_water_bodies:
+        environmental_sensitivity = "Medium"
+        
+    construction_difficulty = "Low"
+    if land_slope > 14.0 or elevation > 2200.0:
+        construction_difficulty = "High"
+    elif land_slope > 6.0 or rocky_area_pct > 25.0:
+        construction_difficulty = "Medium"
+        
     # Assemble simulated metrics
     return {
         "environmental": {
             "solar_irradiance": round(solar_irradiance, 2),
             "wind_speed": round(wind_speed, 2),
-            "wind_direction": int((180 + 45 * math.sin(lat * 4.0)) % 360),
-            "temperature": round(temperature, 1),
+            "wind_direction": wind_direction,
+            "temperature": round(temp, 1),
+            "apparent_temperature": round(apparent_temp, 1),
+            "humidity": humidity,
+            "pressure": round(pressure, 1),
             "rainfall": round(rainfall, 0),
             "cloud_cover": round(cloud_cover, 1),
+            "visibility": visibility,
             "elevation": round(elevation, 1),
             "land_slope": round(land_slope, 2),
-            "vegetation_index": round(vegetation_index, 2),
-            "region": region_name,
-            "terrain_type": terrain_type
+            "vegetation_index": round(ndvi, 2),
+            "region": loc_details["state"] or "Global Coordinates",
+            "terrain_type": terrain_type,
+            "land_cover": land_cover,
+            "rocky_area_pct": rocky_area_pct,
+            "forest_area_pct": forest_area_pct,
+            "agricultural_area_pct": agricultural_area_pct,
+            "water_bodies_pct": water_bodies_pct,
+            "flood_risk": flood_risk,
+            "earthquake_risk": earthquake_risk,
+            "environmental_sensitivity": environmental_sensitivity,
+            "construction_difficulty": construction_difficulty,
+            "sunrise": sunrise,
+            "sunset": sunset,
+            "uv_index": round(uv_index, 1),
+            "aspect": aspect,
+            "dhi": dhi,
+            "dni": dni,
+            "peak_sun_hours": round(peak_sun_hours, 2)
         },
         "infrastructure": {
             "distance_to_road": round(distance_to_road, 2),
+            "distance_to_highway": round(distance_to_highway, 2),
+            "distance_to_railway": round(distance_to_railway, 2),
+            "distance_to_port": round(distance_to_port, 2),
+            "distance_to_airport": round(distance_to_airport, 2),
             "distance_to_transmission": round(distance_to_transmission, 2),
             "distance_to_substation": round(distance_to_substation, 2),
-            "nearest_urban_area": round(nearest_urban_area, 1),
+            "distance_to_water": round(distance_to_water, 2),
             "in_protected_zone": in_protected_zone,
             "on_agricultural_land": on_agricultural_land,
             "near_water_bodies": near_water_bodies,
-            "nearest_substation": f"{round(distance_to_substation, 1)} km from State Grid Substation",
-            "nearest_highway": f"{nearest_highway} ({round(distance_to_road, 1)} km)"
-        }
+            "power_grid_availability": power_grid_availability,
+            "construction_accessibility": construction_accessibility,
+            "nearest_substation": f"Substation ({round(distance_to_substation, 1)} km)",
+            "nearest_highway": f"Highway Connection ({round(distance_to_highway, 1)} km)",
+            "nearest_road": f"Access Road ({round(distance_to_road, 1)} km)",
+            "nearest_railway": f"Railway Link ({round(distance_to_railway, 1)} km)",
+            "nearest_port": f"Maritime Port ({round(distance_to_port, 1)} km)",
+            "nearest_airport": f"Regional Airport ({round(distance_to_airport, 1)} km)",
+            "nearest_transmission_line": f"Transmission Corridor ({round(distance_to_transmission, 1)} km)",
+            "nearest_water_source": f"Water Reservoir ({round(distance_to_water, 1)} km)"
+        },
+        "location": loc_details
     }

@@ -32,6 +32,211 @@ def init_db():
     
     db = SessionLocal()
     try:
+        from sqlalchemy import inspect, text
+        inspector = inspect(engine)
+        
+        # --- SQLite-Compatible Users Table Migration ---
+        try:
+            user_columns_check = [col["name"] for col in inspector.get_columns("users")]
+            if "created_at" not in user_columns_check:
+                print("Users.created_at column is missing. Recreating table to apply SQLite-compatible migration...")
+                
+                # Step 1: Query all current records from the old users table using raw SQL
+                existing_cols = [c for c in user_columns_check if c != "created_at"]
+                cols_str = ", ".join([f'"{c}"' for c in existing_cols])
+                
+                with engine.connect() as conn:
+                    old_users = conn.execute(text(f"SELECT {cols_str} FROM users")).fetchall()
+                    old_users_data = []
+                    for row in old_users:
+                        data = dict(zip(existing_cols, row))
+                        old_users_data.append(data)
+                
+                # Step 2: Rename users to users_old and drop old indexes to prevent collision
+                with engine.begin() as conn:
+                    for index_name in ["ix_users_id", "ix_users_username", "ix_users_email"]:
+                        try:
+                            conn.execute(text(f"DROP INDEX IF EXISTS {index_name}"))
+                        except Exception:
+                            pass
+                    conn.execute(text("ALTER TABLE users RENAME TO users_old"))
+                
+                # Step 3: Recreate the new users table using Base metadata
+                Base.metadata.tables['users'].create(bind=engine)
+                
+                # Step 4: Copy records from users_old to users, populating created_at
+                from datetime import datetime
+                now_time = datetime.utcnow()
+                
+                with engine.begin() as conn:
+                    for u in old_users_data:
+                        columns_to_insert = list(u.keys())
+                        
+                        # Ensure new columns have default values
+                        if "created_at" not in columns_to_insert:
+                            columns_to_insert.append("created_at")
+                            u["created_at"] = now_time
+                        if "last_login" not in columns_to_insert:
+                            columns_to_insert.append("last_login")
+                            u["last_login"] = now_time
+                        if "is_active" not in columns_to_insert:
+                            columns_to_insert.append("is_active")
+                            u["is_active"] = True
+                            
+                        placeholders = ", ".join([f":{col}" for col in columns_to_insert])
+                        insert_sql = text(f"INSERT INTO users ({', '.join([f'\"{c}\"' for c in columns_to_insert])}) VALUES ({placeholders})")
+                        conn.execute(insert_sql, u)
+                    
+                    # Drop users_old
+                    conn.execute(text("DROP TABLE users_old"))
+                    
+                print("Successfully migrated users table in SQLite!")
+                # Re-inspect to get correct updated columns list for subsequent checks
+                inspector = inspect(engine)
+        except Exception as table_migration_error:
+            print(f"Users table migration warning: {table_migration_error}")
+            
+        # --- SQLite-Compatible Projects Table Migration ---
+        try:
+            project_columns_check = [col["name"] for col in inspector.get_columns("projects")]
+            if "status" not in project_columns_check or "updated_at" not in project_columns_check:
+                print("Projects columns are missing. Recreating table to apply SQLite-compatible migration...")
+                
+                # Step 1: Query all current records from the old projects table using raw SQL
+                existing_cols = [c for c in project_columns_check if c not in ["status", "submitted_at", "reviewed_at", "reviewer_name", "review_comments", "is_archived", "updated_at"]]
+                cols_str = ", ".join([f'"{c}"' for c in existing_cols])
+                
+                with engine.connect() as conn:
+                    old_projects = conn.execute(text(f"SELECT {cols_str} FROM projects")).fetchall()
+                    old_projects_data = []
+                    for row in old_projects:
+                        data = dict(zip(existing_cols, row))
+                        old_projects_data.append(data)
+                
+                # Step 2: Rename projects to projects_old and drop old indexes to prevent collision
+                with engine.begin() as conn:
+                    for index_name in ["ix_projects_id"]:
+                        try:
+                            conn.execute(text(f"DROP INDEX IF EXISTS {index_name}"))
+                        except Exception:
+                            pass
+                    conn.execute(text("ALTER TABLE projects RENAME TO projects_old"))
+                
+                # Step 3: Recreate the new projects table using Base metadata
+                Base.metadata.tables['projects'].create(bind=engine)
+                
+                # Step 4: Copy records from projects_old to projects
+                from datetime import datetime
+                now_time = datetime.utcnow()
+                
+                with engine.begin() as conn:
+                    for p in old_projects_data:
+                        columns_to_insert = list(p.keys())
+                        
+                        # Populate new columns
+                        if "status" not in columns_to_insert:
+                            columns_to_insert.append("status")
+                            p["status"] = "Draft"
+                        if "is_archived" not in columns_to_insert:
+                            columns_to_insert.append("is_archived")
+                            p["is_archived"] = False
+                        if "updated_at" not in columns_to_insert:
+                            columns_to_insert.append("updated_at")
+                            p["updated_at"] = now_time
+                            
+                        placeholders = ", ".join([f":{col}" for col in columns_to_insert])
+                        insert_sql = text(f"INSERT INTO projects ({', '.join([f'\"{c}\"' for c in columns_to_insert])}) VALUES ({placeholders})")
+                        conn.execute(insert_sql, p)
+                    
+                    # Drop projects_old
+                    conn.execute(text("DROP TABLE projects_old"))
+                    
+                print("Successfully migrated projects table in SQLite!")
+                inspector = inspect(engine)
+        except Exception as project_migration_error:
+            print(f"Projects table migration warning: {project_migration_error}")
+            
+        # Check columns of sites table to run auto-migrations for new columns
+        columns = [col["name"] for col in inspector.get_columns("sites")]
+        
+        new_cols = {
+            "country": "VARCHAR(255)",
+            "state": "VARCHAR(255)",
+            "district": "VARCHAR(255)",
+            "solar_score": "FLOAT",
+            "wind_score": "FLOAT",
+            "recommended_plant": "VARCHAR(255)",
+            "analysis_date": "TIMESTAMP"
+        }
+        
+        # We run standard ALTER statements on the database engine directly
+        with engine.begin() as conn:
+            for col_name, col_type in new_cols.items():
+                if col_name not in columns:
+                    print(f"Altering table sites to add column {col_name}")
+                    conn.execute(text(f"ALTER TABLE sites ADD COLUMN {col_name} {col_type}"))
+                    
+            # Check columns of users table to run auto-migrations for is_active
+            user_columns = [col["name"] for col in inspector.get_columns("users")]
+            if "is_active" not in user_columns:
+                print("Altering table users to add column is_active")
+                # Default is 1 for SQLite, True for postgresql
+                conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT True"))
+                
+            new_user_cols = {
+                "organization": "VARCHAR(255) DEFAULT 'GeoEnergy Corp'",
+                "department": "VARCHAR(255) DEFAULT 'Renewable Planning'",
+                "designation": "VARCHAR(255) DEFAULT 'Senior Planner'",
+                "experience": "VARCHAR(255) DEFAULT '5 Years'",
+                "phone_number": "VARCHAR(255) DEFAULT '+1-555-0199'",
+                "country": "VARCHAR(255) DEFAULT 'India'",
+                "state": "VARCHAR(255) DEFAULT 'Rajasthan'",
+                "city": "VARCHAR(255) DEFAULT 'Jaipur'",
+                "profile_picture": "TEXT",
+                "created_at": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+                "last_login": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+            }
+            for col_name, col_def in new_user_cols.items():
+                if col_name not in user_columns:
+                    print(f"Altering table users to add column {col_name}")
+                    conn.execute(text(f"ALTER TABLE users ADD COLUMN {col_name} {col_def}"))
+                
+            # Check columns of projects table to run auto-migrations for country and renewable_type
+            project_columns = [col["name"] for col in inspector.get_columns("projects")]
+            if "country" not in project_columns:
+                print("Altering table projects to add column country")
+                conn.execute(text("ALTER TABLE projects ADD COLUMN country VARCHAR(255)"))
+            if "renewable_type" not in project_columns:
+                print("Altering table projects to add column renewable_type")
+                conn.execute(text("ALTER TABLE projects ADD COLUMN renewable_type VARCHAR(255) DEFAULT 'solar'"))
+                
+            new_project_cols = {
+                "status": "VARCHAR(50) DEFAULT 'Draft'",
+                "submitted_at": "TIMESTAMP",
+                "reviewed_at": "TIMESTAMP",
+                "reviewer_name": "VARCHAR(255)",
+                "review_comments": "VARCHAR(1000)",
+                "is_archived": "BOOLEAN DEFAULT False",
+                "updated_at": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+            }
+            for col_name, col_def in new_project_cols.items():
+                if col_name not in project_columns:
+                    print(f"Altering table projects to add column {col_name}")
+                    conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col_name} {col_def}"))
+    except Exception as migration_error:
+        print(f"Database migration warning: {migration_error}")
+
+    try:
+        # Reassign existing projects from all planners to admin to ensure empty planner dashboards
+        planners = db.query(UserModel).filter(UserModel.role == "planner").all()
+        admin_u = db.query(UserModel).filter(UserModel.username == "admin").first()
+        if planners and admin_u:
+            planner_ids = [p.id for p in planners]
+            planner_projects = db.query(ProjectModel).filter(ProjectModel.owner_id.in_(planner_ids)).all()
+            for p in planner_projects:
+                p.owner_id = admin_u.id
+            db.commit()
+
         # Check if users already exist
         if db.query(UserModel).first() is not None:
             return
@@ -75,20 +280,20 @@ def init_db():
         db.commit()
         
         # Reload users to get IDs
-        planner = db.query(UserModel).filter(UserModel.username == "planner").first()
+        admin = db.query(UserModel).filter(UserModel.username == "admin").first()
         
         # Seed Projects (Indian focus)
         project1 = ProjectModel(
             name="Rajasthan Desert Solar Initiative",
             region="Rajasthan",
             description="Utility-scale PV solar expansion program in the Bhadla Solar Park region.",
-            owner_id=planner.id
+            owner_id=admin.id
         )
         project2 = ProjectModel(
             name="Tamil Nadu Coastal Wind Grid",
             region="Tamil Nadu",
             description="Wind farm network assessment centered around high wind-velocity gaps near Tirunelveli and Muppandal.",
-            owner_id=planner.id
+            owner_id=admin.id
         )
         db.add(project1)
         db.add(project2)

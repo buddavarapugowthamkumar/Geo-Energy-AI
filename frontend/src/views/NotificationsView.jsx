@@ -11,7 +11,7 @@ import {
   Clock
 } from 'lucide-react';
 
-export default function NotificationsView({ notifications, onRefreshData }) {
+export default function NotificationsView({ notifications, projects = [], onRefreshData }) {
   
   const handleMarkRead = async (notifId) => {
     try {
@@ -97,43 +97,47 @@ export default function NotificationsView({ notifications, onRefreshData }) {
 
       {/* Notifications list */}
       <div className="space-y-3">
-        {notifications.map((notif) => (
-          <div
-            key={notif.id}
-            className={`p-4 rounded-xl border transition-all duration-200 flex items-start justify-between ${getNotifBg(notif.type, notif.is_read)}`}
-          >
-            <div className="flex items-start space-x-3 text-xs">
-              <div className="p-2 bg-slate-950/60 border border-slate-800/80 rounded mt-0.5 shrink-0">
-                {getNotifIcon(notif.type)}
-              </div>
-              <div className="space-y-1">
-                <span className="font-semibold text-slate-200 leading-normal block">{notif.message}</span>
-                <div className="flex items-center space-x-2 text-[10px] text-slate-500 font-semibold">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{new Date(notif.created_at).toLocaleTimeString()} - {new Date(notif.created_at).toLocaleDateString()}</span>
-                  <span className="capitalize px-1.5 py-0.25 bg-slate-800 border border-slate-700 rounded text-[9px] font-bold">
-                    {notif.type}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {!notif.is_read && (
-              <button
-                onClick={() => handleMarkRead(notif.id)}
-                className="p-1 hover:bg-slate-800 text-slate-400 hover:text-emerald-400 rounded transition-all shrink-0 ml-4"
-                title="Mark Read"
-              >
-                <Check className="w-4 h-4" />
-              </button>
-            )}
+        {projects.length === 0 ? (
+          <div className="p-12 border border-dashed border-slate-800 rounded-xl text-center text-slate-500 font-bold font-sans">
+            No project notifications available.
           </div>
-        ))}
-
-        {notifications.length === 0 && (
-          <div className="p-12 border border-dashed border-slate-800 rounded-xl text-center text-slate-500 font-bold">
+        ) : notifications.length === 0 ? (
+          <div className="p-12 border border-dashed border-slate-800 rounded-xl text-center text-slate-500 font-bold font-sans">
             Alert inbox is empty. Notifications are triggered when you register sites with terrain or climate hazards.
           </div>
+        ) : (
+          notifications.map((notif) => (
+            <div
+              key={notif.id}
+              className={`p-4 rounded-xl border transition-all duration-200 flex items-start justify-between ${getNotifBg(notif.type, notif.is_read)}`}
+            >
+              <div className="flex items-start space-x-3 text-xs">
+                <div className="p-2 bg-slate-950/60 border border-slate-800/80 rounded mt-0.5 shrink-0">
+                  {getNotifIcon(notif.type)}
+                </div>
+                <div className="space-y-1">
+                  <span className="font-semibold text-slate-200 leading-normal block">{notif.message}</span>
+                  <div className="flex items-center space-x-2 text-[10px] text-slate-500 font-semibold">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{new Date(notif.created_at).toLocaleTimeString()} - {new Date(notif.created_at).toLocaleDateString()}</span>
+                    <span className="capitalize px-1.5 py-0.25 bg-slate-800 border border-slate-700 rounded text-[9px] font-bold">
+                      {notif.type}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {!notif.is_read && (
+                <button
+                  onClick={() => handleMarkRead(notif.id)}
+                  className="p-1 hover:bg-slate-800 text-slate-400 hover:text-emerald-400 rounded transition-all shrink-0 ml-4"
+                  title="Mark Read"
+                >
+                  <Check className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          ))
         )}
       </div>
     </div>
