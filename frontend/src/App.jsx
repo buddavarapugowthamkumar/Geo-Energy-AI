@@ -1,23 +1,73 @@
 import React, { useEffect, useState } from 'react';
+import GeoEnergyLogo from './components/GeoEnergyLogo';
 import axios from 'axios';
 import Sidebar from './components/Sidebar';
-import MapView from './components/MapView';
 import LoginView from './views/LoginView';
+import LandingView from './views/LandingView';
 import PlannerDashboard from './views/PlannerDashboard';
 import GisDashboard from './views/GisDashboard';
 import ManagerDashboard from './views/ManagerDashboard';
 import AdminDashboard from './views/AdminDashboard';
 import NotificationsView from './views/NotificationsView';
 import SelectLocationView from './views/SelectLocationView';
+import ProjectsView from './views/ProjectsView';
+import AnalyticsView from './views/AnalyticsView';
+import ReportsView from './views/ReportsView';
+import SettingsView from './views/SettingsView';
+import ProfileView from './views/ProfileView';
+import UserManagementView from './views/UserManagementView';
+import AdminProjectsView from './views/AdminProjectsView';
+import AdminSitesView from './views/AdminSitesView';
+import ActivityLogsView from './views/ActivityLogsView';
+import AccessDeniedView from './views/AccessDeniedView';
+import EnvironmentalView from './pages/Environmental/EnvironmentalView';
+import SolarPredictionView from './pages/SolarPrediction/SolarPredictionView';
+import WindPredictionView from './pages/WindPrediction/WindPredictionView';
+import HybridPredictionView from './pages/HybridPrediction/HybridPredictionView';
 import { Shield, Sparkles, User } from 'lucide-react';
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [currentView, setView] = useState('planner');
+  const [currentView, setView] = useState('dashboard');
   const [projects, setProjects] = useState([]);
   const [sites, setSites] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [isInitializing, setIsInitializing] = useState(true);
+
+  // URL Path Routing State (New flow)
+  const [path, setPath] = useState(window.location.pathname);
+
+  // Popstate listener to support browser navigation (back/forward)
+  useEffect(() => {
+    const handlePopState = () => {
+      setPath(window.location.pathname);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Custom navigation trigger
+  const navigate = (newPath) => {
+    window.history.pushState({}, '', newPath);
+    setPath(newPath);
+  };
+
+  // Redirect handling rules (New flow)
+  useEffect(() => {
+    if (isInitializing) return;
+
+    if (user) {
+      // Logged in users automatically redirect to /dashboard
+      if (path === '/' || path === '/login' || path === '/register') {
+        navigate('/dashboard');
+      }
+    } else {
+      // Unauthenticated users trying to access dashboard redirect to /login
+      if (path === '/dashboard') {
+        navigate('/login');
+      }
+    }
+  }, [user, path, isInitializing]);
 
   // Authenticate user on mount
   useEffect(() => {
@@ -29,11 +79,7 @@ export default function App() {
             headers: { Authorization: `Bearer ${token}` }
           });
           setUser(res.data);
-          // Set initial view based on role
-          if (res.data.role === 'analyst') setView('gis');
-          else if (res.data.role === 'manager') setView('manager');
-          else if (res.data.role === 'admin') setView('admin');
-          else setView('planner');
+          setView('dashboard');
         } catch (e) {
           console.error("Token invalid, signing out");
           handleLogout();
@@ -78,10 +124,8 @@ export default function App() {
 
   const handleLoginSuccess = (userData) => {
     setUser(userData);
-    if (userData.role === 'analyst') setView('gis');
-    else if (userData.role === 'manager') setView('manager');
-    else if (userData.role === 'admin') setView('admin');
-    else setView('planner');
+    setView('dashboard');
+    navigate('/dashboard');
   };
 
   const handleLogout = () => {
@@ -92,25 +136,46 @@ export default function App() {
     setProjects([]);
     setSites([]);
     setNotifications([]);
+    navigate('/'); // Route back to landing page on logout
   };
 
   if (isInitializing) {
     return (
       <div className="min-h-screen bg-[#070a13] flex items-center justify-center">
         <div className="flex flex-col items-center space-y-4">
-          <div className="w-10 h-10 border-4 border-blue-500 border-t-transparent rounded-full animate-spin"></div>
-          <span className="text-slate-400 font-bold text-xs uppercase tracking-widest">Initializing Core IQ...</span>
+          <GeoEnergyLogo type="icon" className="w-16 h-16 animate-pulse" />
+          <span className="text-slate-400 font-bold text-xs uppercase tracking-widest">Initializing GeoEnergy AI...</span>
         </div>
       </div>
     );
   }
 
-  // Auth Guard
-  if (!user) {
-    return <LoginView onLoginSuccess={handleLoginSuccess} />;
+  // --- Render logic based on path and user authentication state ---
+
+  // Landing Page: /
+  if (path === '/' && !user) {
+    return <LandingView navigate={navigate} />;
   }
 
+  // Login Page: /login
+  if (path === '/login' && !user) {
+    return <LoginView initialIsLogin={true} onLoginSuccess={handleLoginSuccess} navigate={navigate} />;
+  }
+
+  // Register Page: /register
+  if (path === '/register' && !user) {
+    return <LoginView initialIsLogin={false} onLoginSuccess={handleLoginSuccess} navigate={navigate} />;
+  }
+
+  // Fallback for unauthenticated paths
+  if (!user) {
+    return <LandingView navigate={navigate} />;
+  }
+
+  // Dashboard Page: /dashboard (renders sidebar and sub-views switcher)
   const unreadCount = notifications.filter(n => !n.is_read).length;
+  const adminViews = ['users', 'admin-projects', 'admin-sites', 'settings', 'logs'];
+  const isAccessDenied = adminViews.includes(currentView) && user.role !== 'admin';
 
   return (
     <div className="min-h-screen bg-[#0b0f19] text-slate-100 flex">
@@ -127,9 +192,10 @@ export default function App() {
       <div className="flex-1 pl-64 flex flex-col min-h-screen">
         {/* Top Header */}
         <header className="h-16 border-b border-slate-800/80 bg-[#0f172a]/60 backdrop-blur-md px-8 flex justify-between items-center z-20 sticky top-0">
-          <div className="flex items-center space-x-2 text-xs font-bold text-slate-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
-            <span>SYSTEM ACTIVE: FastAPI + SQLite Matrix Layer</span>
+          <div className="flex items-center space-x-3">
+            <GeoEnergyLogo type="icon" className="w-6 h-6 animate-pulse" />
+            <span className="text-xs font-bold text-slate-200">GeoEnergy AI System Active</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
           </div>
 
           <div className="flex items-center space-x-4">
@@ -142,62 +208,153 @@ export default function App() {
 
         {/* View Switcher Container */}
         <main className="flex-1 p-8 overflow-y-auto">
-          {currentView === 'planner' && (
-            <PlannerDashboard 
-              user={user} 
-              projects={projects} 
-              sites={sites} 
-              onRefreshData={refreshData} 
-            />
-          )}
+          {isAccessDenied ? (
+            <AccessDeniedView setView={setView} />
+          ) : (
+            <>
+              {currentView === 'dashboard' && (
+                user.role === 'admin' ? (
+                  <AdminDashboard 
+                    user={user} 
+                    projects={projects} 
+                    sites={sites} 
+                    onRefreshData={refreshData} 
+                  />
+                ) : (
+                  <PlannerDashboard 
+                    user={user} 
+                    projects={projects} 
+                    sites={sites} 
+                    onRefreshData={refreshData} 
+                    setView={setView}
+                  />
+                )
+              )}
 
-          {currentView === 'gis' && (
-            <GisDashboard 
-              user={user} 
-              projects={projects} 
-              sites={sites} 
-              onRefreshData={refreshData} 
-            />
-          )}
+              {currentView === 'users' && (
+                <UserManagementView user={user} />
+              )}
 
-          {currentView === 'manager' && (
-            <ManagerDashboard 
-              user={user} 
-              projects={projects} 
-              sites={sites} 
-            />
-          )}
+              {currentView === 'admin-projects' && (
+                <AdminProjectsView
+                  user={user}
+                  projects={projects}
+                  sites={sites}
+                  onRefreshData={refreshData}
+                />
+              )}
 
-          {currentView === 'admin' && (
-            <AdminDashboard 
-              user={user} 
-              projects={projects} 
-              sites={sites} 
-              onRefreshData={refreshData} 
-            />
-          )}
+              {currentView === 'admin-sites' && (
+                <AdminSitesView
+                  user={user}
+                  projects={projects}
+                  sites={sites}
+                  onRefreshData={refreshData}
+                />
+              )}
 
-          {currentView === 'map' && (
-            <MapView 
-              user={user} 
-              projects={projects} 
-              onSiteCreated={refreshData} 
-            />
-          )}
+              {currentView === 'logs' && (
+                <ActivityLogsView user={user} />
+              )}
 
-          {currentView === 'notifications' && (
-            <NotificationsView 
-              notifications={notifications} 
-              onRefreshData={refreshData} 
-            />
-          )}
+              {currentView === 'map' && (
+                <SelectLocationView 
+                  user={user}
+                  projects={projects}
+                  sites={sites}
+                  onSiteCreated={refreshData}
+                />
+              )}
 
-          {currentView === 'select-location' && (
-            <SelectLocationView 
-              user={user}
-              projects={projects}
-              onSiteCreated={refreshData}
-            />
+              {currentView === 'projects' && (
+                <ProjectsView
+                  user={user}
+                  projects={projects}
+                  sites={sites}
+                  onRefreshData={refreshData}
+                />
+              )}
+
+              {currentView === 'environmental' && (
+                <EnvironmentalView setView={setView} />
+              )}
+
+              {currentView === 'solar_prediction' && (
+                <SolarPredictionView setView={setView} />
+              )}
+
+              {currentView === 'wind_prediction' && (
+                <WindPredictionView setView={setView} />
+              )}
+
+              {currentView === 'hybrid_prediction' && (
+                <HybridPredictionView setView={setView} />
+              )}
+
+              {currentView === 'analytics' && (
+                <AnalyticsView
+                  projects={projects}
+                  sites={sites}
+                />
+              )}
+
+              {currentView === 'reports' && (
+                <ReportsView
+                  user={user}
+                  projects={projects}
+                  sites={sites}
+                  setView={setView}
+                />
+              )}
+
+              {currentView === 'settings' && (
+                <SettingsView
+                  user={user}
+                />
+              )}
+
+              {currentView === 'profile' && (
+                <ProfileView
+                  user={user}
+                  setUser={setUser}
+                />
+              )}
+
+              {currentView === 'notifications' && (
+                <NotificationsView 
+                  notifications={notifications} 
+                  projects={projects}
+                  onRefreshData={refreshData} 
+                />
+              )}
+
+              {/* Fallback support for existing role routing checks */}
+              {currentView === 'gis' && (
+                <GisDashboard 
+                  user={user} 
+                  projects={projects} 
+                  sites={sites} 
+                  onRefreshData={refreshData} 
+                />
+              )}
+
+              {currentView === 'manager' && (
+                <ManagerDashboard 
+                  user={user} 
+                  projects={projects} 
+                  sites={sites} 
+                />
+              )}
+
+              {currentView === 'admin' && (
+                <AdminDashboard 
+                  user={user} 
+                  projects={projects} 
+                  sites={sites} 
+                  onRefreshData={refreshData} 
+                />
+              )}
+            </>
           )}
         </main>
       </div>

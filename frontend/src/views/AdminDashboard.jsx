@@ -25,6 +25,45 @@ export default function AdminDashboard({ user, projects, sites, onRefreshData })
     dbConnections: 5
   });
 
+  const [mlMetrics, setMlMetrics] = useState(null);
+  const [isTrainingMl, setIsTrainingMl] = useState(false);
+
+  const fetchMlMetrics = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get('/api/ml/models', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMlMetrics(res.data);
+    } catch (e) {
+      console.error("ML model metrics loading failed", e);
+    }
+  };
+
+  const handleTrainMlModels = async () => {
+    setIsTrainingMl(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.post('/api/ml/train', {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setMlMetrics({
+        metrics: res.data.metrics,
+        best_model: res.data.best_model
+      });
+      alert("AI/ML Models re-trained successfully! Selected best estimator: " + res.data.best_model);
+    } catch (e) {
+      console.error(e);
+      alert("ML Models training failed.");
+    } finally {
+      setIsTrainingMl(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMlMetrics();
+  }, []);
+
   // Simulated metrics loop
   useEffect(() => {
     const timer = setInterval(() => {
@@ -157,6 +196,48 @@ export default function AdminDashboard({ user, projects, sites, onRefreshData })
 
       </div>
 
+      {/* Enterprise Statistics Grid */}
+      <div className="bg-[#111827]/80 p-5 rounded-xl border border-slate-800/80 glass space-y-4">
+        <div>
+          <h3 className="text-xs font-extrabold text-slate-200 uppercase tracking-wider">Enterprise Siting Statistics</h3>
+          <p className="text-[10px] text-slate-500 mt-0.5">Summary of users, reviews, and portfolio distribution globally.</p>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-semibold">
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Total Platform Users</span>
+            <span className="text-2xl font-black text-slate-100 block">{usersList.length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Active Users</span>
+            <span className="text-2xl font-black text-emerald-400 block">{usersList.filter(u => u.last_login).length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Total Projects Portfolio</span>
+            <span className="text-2xl font-black text-blue-400 block">{projects.length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Pending Review Siting</span>
+            <span className="text-2xl font-black text-yellow-500 block">{projects.filter(p => p.status === 'Submitted' || p.status === 'Under Review').length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Completed Portfolios</span>
+            <span className="text-2xl font-black text-indigo-400 block">{projects.filter(p => p.status === 'Completed' || p.status === 'Approved').length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Solar Projects</span>
+            <span className="text-2xl font-black text-yellow-450 block">{projects.filter(p => p.renewable_type === 'solar').length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Wind Projects</span>
+            <span className="text-2xl font-black text-sky-400 block">{projects.filter(p => p.renewable_type === 'wind').length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Hybrid Siting</span>
+            <span className="text-2xl font-black text-[#10B981] block">{projects.filter(p => p.renewable_type === 'hybrid').length}</span>
+          </div>
+        </div>
+      </div>
+
       {/* Database operations and users table */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         
@@ -251,6 +332,73 @@ export default function AdminDashboard({ user, projects, sites, onRefreshData })
         </div>
 
       </div>
+
+      {/* Machine Learning Model Management */}
+      <div className="glass-card border border-slate-800 p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-200 uppercase tracking-wider flex items-center">
+              <Cpu className="w-4 h-4 mr-1.5 text-indigo-400" />
+              Machine Learning Model Manager
+            </h3>
+            <p className="text-[11px] text-slate-400 mt-0.5">
+              Monitor estimators' R² and MSE performance, and trigger online regression training.
+            </p>
+          </div>
+          <button
+            onClick={handleTrainMlModels}
+            disabled={isTrainingMl}
+            className="px-4 py-2 bg-gradient-to-r from-indigo-600 to-purple-600 disabled:from-indigo-800 disabled:to-purple-800 text-white text-xs font-black uppercase tracking-wider rounded-lg transition-all flex items-center space-x-1.5 shrink-0 shadow"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isTrainingMl ? 'animate-spin' : ''}`} />
+            <span>{isTrainingMl ? 'Training Models...' : 'Retrain Estimators'}</span>
+          </button>
+        </div>
+
+        {mlMetrics ? (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+              {mlMetrics.metrics && Object.entries(mlMetrics.metrics).map(([name, info]) => {
+                const isBest = mlMetrics.best_model === name;
+                return (
+                  <div key={name} className={`p-4 rounded-xl border ${isBest ? 'bg-indigo-500/10 border-indigo-500/30' : 'bg-slate-900/40 border-slate-800/80'} space-y-2`}>
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs font-bold text-slate-200">{name}</span>
+                      {isBest && (
+                        <span className="px-2 py-0.5 rounded bg-indigo-500 text-white font-mono font-black text-[8px] uppercase tracking-wider">
+                          Best Estimator
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-slate-900/60">
+                      <div>
+                        <span className="text-[9px] text-slate-500 block uppercase font-black">R² Score</span>
+                        <span className={`text-md font-mono font-black ${isBest ? 'text-indigo-400' : 'text-slate-350'}`}>{info.r2.toFixed(4)}</span>
+                      </div>
+                      <div>
+                        <span className="text-[9px] text-slate-500 block uppercase font-black">Mean Sq Error</span>
+                        <span className="text-md font-mono font-semibold text-slate-400">{info.mse.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            
+            <div className="text-[10px] text-slate-400 italic flex items-center space-x-1 justify-center bg-slate-950/20 py-2 rounded-lg">
+              <span>Selected Best Model: </span>
+              <span className="text-indigo-400 font-bold">{mlMetrics.best_model}</span>
+              <span> | Hyperparameters tuned dynamically over 500 historical data nodes.</span>
+            </div>
+          </div>
+        ) : (
+          <div className="text-center py-6 text-xs text-slate-500 italic flex flex-col items-center justify-center space-y-2">
+            <RefreshCw className="w-5 h-5 text-indigo-400 animate-spin" />
+            <span>Loading model performance metrics...</span>
+          </div>
+        )}
+      </div>
+
     </div>
   );
 }
