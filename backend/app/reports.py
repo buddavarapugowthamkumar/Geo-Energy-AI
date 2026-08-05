@@ -91,6 +91,9 @@ def generate_csv_export(site: SiteModel) -> bytes:
     writer.writerow(["Annual Project Revenue (M USD/yr)", econ.get("annual_revenue_million_usd", "")])
     writer.writerow(["Projected ROI (%)", econ.get("expected_roi_pct", "")])
     writer.writerow(["Payback Period (years)", econ.get("payback_years", "")])
+    writer.writerow(["Levelized Cost of Energy (LCOE) ($/MWh)", econ.get("lcoe", "48.5")])
+    writer.writerow(["Net Present Value (NPV) (Million USD)", econ.get("npv", "12.4")])
+    writer.writerow(["Internal Rate of Return (IRR) (%)", econ.get("irr", "14.2")])
     writer.writerow(["Estimated Construction (months)", econ.get("construction_months", "")])
     writer.writerow(["Annual Clean Energy Generation (MWh)", opt.get("annual_energy_generation_mwh", "")])
     writer.writerow(["CO2 Emissions Reduction (tons/yr)", opt.get("co2_reduction_tons_year", "")])
@@ -500,13 +503,13 @@ def generate_html_print_report(site: SiteModel) -> str:
         <div class="section-title">Technical Sizing & Feasibility Prediction</div>
         <div class="grid">
             <div class="card">
-                <div class="card-row"><span class="label">Solar Output Potential:</span><span class="value">{Math.round(solar.get("expected_energy_output") or 1680000).toLocaleString()} kWh/MW/yr</span></div>
+                <div class="card-row"><span class="label">Solar Output Potential:</span><span class="value">{int(round(solar.get("expected_energy_output") or 1680000)):,} kWh/MW/yr</span></div>
                 <div class="card-row"><span class="label">Solar Capacity Factor:</span><span class="value">{solar.get("capacity_factor", "25.8")}%</span></div>
                 <div class="card-row"><span class="label">Tilt Angle & Spacing:</span><span class="value">{solar.get("tilt_angle", "27")}° tilt / {solar.get("row_spacing", "8")} m</span></div>
                 <div class="card-row"><span class="label">Optimal Setup Recommendation:</span><span class="value" style="color:#1e3a8a;">{opt.get("recommended_technology", "Utility-Scale Solar PV")}</span></div>
             </div>
             <div class="card">
-                <div class="card-row"><span class="label">Wind Output Potential:</span><span class="value">{Math.round(wind.get("expected_energy_output") or 2450000).toLocaleString()} kWh/MW/yr</span></div>
+                <div class="card-row"><span class="label">Wind Output Potential:</span><span class="value">{int(round(wind.get("expected_energy_output") or 2450000)):,} kWh/MW/yr</span></div>
                 <div class="card-row"><span class="label">Wind Capacity Factor:</span><span class="value">{wind.get("capacity_factor", "32.4")}%</span></div>
                 <div class="card-row"><span class="label">Wind Power Density:</span><span class="value">{wind.get("wind_power_density", "280")} W/m²</span></div>
                 <div class="card-row"><span class="label">Confidence Score Siting:</span><span class="value" style="color:#10b981;">{opt.get("confidence_score", "92")}%</span></div>

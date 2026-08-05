@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import GeoEnergyLogo from '../components/GeoEnergyLogo';
 import axios from 'axios';
+import { GoogleLogin } from '@react-oauth/google';
 import { 
   Sun, 
   Wind, 
@@ -40,7 +41,9 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
 
   // Forgot password specific states
   const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSubmitted, setForgotSubmitted] = useState(false);
   const [resetToken, setResetToken] = useState('');
+  const [resetLink, setResetLink] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
@@ -83,10 +86,52 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
     setConfirmPassword('');
     setNewPassword('');
     setConfirmNewPassword('');
+    setResetLink('');
+    setForgotSubmitted(false);
   }, [authMode]);
 
   const validateEmail = (mail) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail);
+  };
+
+  const handleGoogleLogin = async (credential) => {
+    setError('');
+    setSuccess('');
+    setIsLoading(true);
+    try {
+      const res = await axios.post('/api/auth/google-login', { credential });
+      const mockUser = res.data.user || { 
+        email: res.data.email, 
+        full_name: res.data.full_name, 
+        google_picture: res.data.google_picture, 
+        is_onboarded: false, 
+        role: 'planner', 
+        username: (res.data.email || 'google_user').split('@')[0] 
+      };
+
+      localStorage.setItem('token', res.data.access_token);
+      localStorage.setItem('username', mockUser.username);
+      localStorage.setItem('role', mockUser.role);
+
+      console.log("[GOOGLE AUTH DEBUG] API Response:", res.data);
+      console.log("[GOOGLE AUTH DEBUG] Navigation Decision - Redirect to onboarding:", res.data.new_user || !res.data.is_onboarded);
+
+      const response = res;
+      if (response.data.new_user || !response.data.is_onboarded) {
+          onLoginSuccess(mockUser);
+          navigate("/complete-profile");
+          return;
+      } else {
+        setSuccess("Google login successful! Syncing workspace...");
+        setTimeout(() => {
+          onLoginSuccess(res.data.user);
+        }, 800);
+      }
+    } catch (err) {
+      setError(err.response?.data?.detail || "Google authentication failed.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Perform submissions
@@ -102,7 +147,11 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
     // Client Side Validation
     if (authMode === 'login') {
       if (!trimmedUser) {
-        setError("Username is required.");
+        setError("Username or Email is required.");
+        return;
+      }
+      if (trimmedUser.includes('@') && !validateEmail(trimmedUser)) {
+        setError("Please enter a valid email address.");
         return;
       }
     }
@@ -210,12 +259,8 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
 
     setIsLoading(true);
     try {
-      const res = await axios.post('/api/auth/forgot-password', { email: trimmedEmail });
-      setResetToken(res.data.reset_token);
-      setSuccess("Account verified. Please create your new secure password.");
-      setTimeout(() => {
-        setAuthMode('reset');
-      }, 1000);
+      await axios.post('/api/auth/forgot-password', { email: trimmedEmail });
+      setForgotSubmitted(true);
     } catch (err) {
       console.error(err);
       setError(err.response?.data?.detail || "No account found with this email.");
@@ -224,40 +269,7 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
     }
   };
 
-  // Reset password CTA
-  const handleResetSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setSuccess('');
 
-    const rules = getPasswordRules(newPassword);
-    if (!Object.values(rules).every(Boolean)) {
-      setError("New password does not meet complexity requirements.");
-      return;
-    }
-
-    if (newPassword !== confirmNewPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      await axios.post('/api/auth/reset-password', {
-        token: resetToken,
-        password: newPassword
-      });
-      setSuccess("Password updated successfully. Please log in.");
-      setTimeout(() => {
-        setAuthMode('login');
-      }, 1500);
-    } catch (err) {
-      console.error(err);
-      setError(err.response?.data?.detail || "Failed to reset password. Token may be expired.");
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const roleOptions = [
     { id: 'planner', label: 'Energy Planner', icon: Compass, desc: 'Select target grids' },
@@ -354,7 +366,7 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
           {authMode === 'login' && (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Username</label>
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Username or Email</label>
                 <div className="relative">
                   <User className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
                   <input
@@ -362,7 +374,7 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="Enter username"
+                    placeholder="Enter your username or email"
                     className="w-full rounded-lg py-2 pl-10 pr-4 text-xs glass-input font-bold placeholder-slate-700"
                   />
                 </div>
@@ -429,6 +441,36 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
                   </>
                 )}
               </button>
+
+              <div className="relative flex py-2 items-center">
+                <div className="flex-grow border-t border-slate-800"></div>
+                <span className="flex-shrink mx-4 text-slate-500 text-[10px] font-bold uppercase tracking-widest">Or</span>
+                <div className="flex-grow border-t border-slate-800"></div>
+              </div>
+
+              <div className="flex flex-col items-center justify-center w-full space-y-3">
+                {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
+                  <div className="w-full flex justify-center">
+                    <GoogleLogin
+                      onSuccess={(credentialResponse) => {
+                        if (credentialResponse.credential) {
+                          handleGoogleLogin(credentialResponse.credential);
+                        }
+                      }}
+                      onError={() => {
+                        setError("Google Sign-In failed.");
+                      }}
+                      theme="filled_dark"
+                      shape="pill"
+                      width="100%"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-full p-3 bg-rose-950/20 border border-rose-900/30 text-rose-400 rounded-xl text-[10px] font-bold text-center leading-normal">
+                    ⚠️ Google Sign-In is disabled: VITE_GOOGLE_CLIENT_ID is not configured in your .env file.
+                  </div>
+                )}
+              </div>
             </form>
           )}
 
@@ -576,138 +618,62 @@ export default function LoginView({ onLoginSuccess, initialIsLogin = true, navig
 
           {/* 3. FORGOT PASSWORD MODE */}
           {authMode === 'forgot' && (
-            <form onSubmit={handleForgotSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Registered Email</label>
-                <div className="relative">
-                  <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
-                  <input
-                    type="email"
-                    required
-                    value={forgotEmail}
-                    onChange={(e) => setForgotEmail(e.target.value)}
-                    placeholder="Enter registered email address"
-                    className="w-full rounded-lg py-2 pl-10 pr-4 text-xs glass-input font-bold placeholder-slate-700"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full bg-gradient-to-r from-blue-600 to-indigo-650 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all duration-300 shadow-lg disabled:opacity-50 mt-4 flex items-center justify-center space-x-1.5"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                    <span>Verifying Email...</span>
-                  </>
-                ) : (
-                  <span>Verify Email Address</span>
-                )}
-              </button>
-            </form>
-          )}
-
-          {/* 4. RESET PASSWORD MODE */}
-          {authMode === 'reset' && (
-            <form onSubmit={handleResetSubmit} className="space-y-4 animate-fade-in">
-              <div className="space-y-1.5">
-                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Temporary Reset Token</label>
-                <input
-                  type="text"
-                  required
-                  value={resetToken}
-                  onChange={(e) => setResetToken(e.target.value)}
-                  placeholder="Verification token"
-                  className="w-full rounded-lg py-2 px-3 text-xs glass-input font-mono font-bold"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">New Password</label>
-                  <div className="relative">
-                    <KeyRound className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg py-2 pl-10 pr-10 text-xs glass-input font-bold placeholder-slate-700"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Confirm Password</label>
-                  <div className="relative">
-                    <Lock className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
-                    <input
-                      type="password"
-                      required
-                      value={confirmNewPassword}
-                      onChange={(e) => setConfirmNewPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg py-2 pl-10 pr-4 text-xs glass-input font-bold placeholder-slate-700"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Live validation checklist */}
-              {newPassword && (
-                <div className="p-3 bg-slate-950/60 border border-slate-900 rounded-xl space-y-2 text-[10px] font-semibold text-slate-400 animate-fade-in">
-                  <div className="flex justify-between items-center">
-                    <span>Password Strength: <strong>{currentStrength.label}</strong></span>
-                    <div className="w-24 bg-slate-900 h-1.5 rounded overflow-hidden">
-                      <div className={`h-full ${currentStrength.color} ${currentStrength.width} transition-all`}></div>
+            <div className="space-y-4">
+              {!forgotSubmitted ? (
+                <form onSubmit={handleForgotSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Registered Email</label>
+                    <div className="relative">
+                      <Mail className="absolute left-3 top-2.5 w-4 h-4 text-slate-500" />
+                      <input
+                        type="email"
+                        required
+                        value={forgotEmail}
+                        onChange={(e) => setForgotEmail(e.target.value)}
+                        placeholder="Enter registered email address"
+                        className="w-full rounded-lg py-2 pl-10 pr-4 text-xs glass-input font-bold placeholder-slate-700"
+                      />
                     </div>
                   </div>
-                  
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 border-t border-slate-900 pt-2 text-[9px] font-bold">
-                    <span className={`flex items-center ${currentPassRules.length ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.length ? '✔' : '✖'} Min 8 characters
+
+                  <button
+                    type="submit"
+                    disabled={isLoading}
+                    className="w-full bg-gradient-to-r from-blue-600 to-indigo-650 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all duration-300 shadow-lg disabled:opacity-50 mt-4 flex items-center justify-center space-x-1.5"
+                  >
+                    {isLoading ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
+                        <span>Sending Link...</span>
+                      </>
+                    ) : (
+                      <span>Send Reset Link</span>
+                    )}
+                  </button>
+                </form>
+              ) : (
+                <div className="space-y-5 text-center">
+                  <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-left space-y-2.5">
+                    <span className="text-xs font-bold text-emerald-400 flex items-center">
+                      ✓ Password reset instructions have been sent to your registered email.
                     </span>
-                    <span className={`flex items-center ${currentPassRules.upper ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.upper ? '✔' : '✖'} One uppercase letter
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.lower ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.lower ? '✔' : '✖'} One lowercase letter
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.number ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.number ? '✔' : '✖'} One number
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.special ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.special ? '✔' : '✖'} One special character
-                    </span>
+                    <p className="text-[11px] text-slate-400 leading-normal">
+                      Please check your inbox. If you don't receive the email within a few minutes, check your spam folder.
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotSubmitted(false);
+                      setAuthMode('login');
+                    }}
+                    className="w-full bg-gradient-to-r from-blue-600 to-indigo-650 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all duration-300 shadow-lg"
+                  >
+                    Back to Login
+                  </button>
                 </div>
               )}
-
-              <button
-                type="submit"
-                disabled={isLoading}
-                className="w-full bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-extrabold py-2.5 rounded-xl text-xs uppercase tracking-wider transition-all duration-300 shadow-lg disabled:opacity-50 mt-4 flex items-center justify-center space-x-1.5"
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin mr-1.5" />
-                    <span>Resetting Password...</span>
-                  </>
-                ) : (
-                  <span>Update Password</span>
-                )}
-              </button>
-            </form>
+            </div>
           )}
 
           {/* Mode switch links */}

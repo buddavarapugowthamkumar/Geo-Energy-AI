@@ -17,16 +17,26 @@ class UserModel(Base):
     full_name = Column(String, nullable=True)
     role = Column(String, default="planner")  # planner, analyst, manager, admin
     is_active = Column(Boolean, default=True)
+    permissions = Column(String, nullable=True)
     
-    organization = Column(String, default="GeoEnergy Corp")
-    department = Column(String, default="Renewable Planning")
-    designation = Column(String, default="Senior Planner")
-    experience = Column(String, default="5 Years")
-    phone_number = Column(String, default="+1-555-0199")
-    country = Column(String, default="India")
-    state = Column(String, default="Rajasthan")
-    city = Column(String, default="Jaipur")
+    organization = Column(String, nullable=True)
+    department = Column(String, nullable=True)
+    designation = Column(String, nullable=True)
+    experience = Column(String, nullable=True)
+    phone_number = Column(String, nullable=True)
+    phone = Column(String, nullable=True)
+    country = Column(String, nullable=True)
+    state = Column(String, nullable=True)
+    city = Column(String, nullable=True)
     profile_picture = Column(String, nullable=True)
+    google_picture = Column(String, nullable=True)
+    skills = Column(String, nullable=True)
+    education = Column(String, nullable=True)
+    linkedin = Column(String, nullable=True)
+    linkedin_url = Column(String, nullable=True)
+    github = Column(String, nullable=True)
+    github_url = Column(String, nullable=True)
+    is_onboarded = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     last_login = Column(DateTime, default=datetime.utcnow)
 
@@ -49,8 +59,44 @@ class ProjectModel(Base):
     is_archived = Column(Boolean, default=False)
     updated_at = Column(DateTime, default=datetime.utcnow)
     
-    owner = relationship("UserModel")
+    assigned_analyst_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_manager_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_administrator_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    
+    assigned_gis_analyst_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assigned_project_manager_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    assignment_date = Column(DateTime, nullable=True)
+    
+    gis_assigned_at = Column(DateTime, nullable=True)
+    manager_assigned_at = Column(DateTime, nullable=True)
+    admin_assigned_at = Column(DateTime, nullable=True)
+    completed_at = Column(DateTime, nullable=True)
+    
+    gis_comments = Column(String, nullable=True)
+    manager_comments = Column(String, nullable=True)
+    admin_comments = Column(String, nullable=True)
+    
+    gis_reviewed_at = Column(DateTime, nullable=True)
+    manager_reviewed_at = Column(DateTime, nullable=True)
+    admin_reviewed_at = Column(DateTime, nullable=True)
+    
+    gis_approved_at = Column(DateTime, nullable=True)
+    manager_approved_at = Column(DateTime, nullable=True)
+    admin_approved_at = Column(DateTime, nullable=True)
+    
+    gis_rejected_at = Column(DateTime, nullable=True)
+    manager_rejected_at = Column(DateTime, nullable=True)
+    admin_rejected_at = Column(DateTime, nullable=True)
+    
+    milestones = Column(String, default="[]")
+    completion_percentage = Column(Integer, default=0)
+    
+    owner = relationship("UserModel", foreign_keys=[owner_id])
     sites = relationship("SiteModel", back_populates="project", cascade="all, delete-orphan")
+
+    @property
+    def owner_name(self):
+        return self.owner.full_name if (self.owner and self.owner.full_name) else (self.owner.username if self.owner else f"User {self.owner_id}")
 
 class SiteModel(Base):
     __tablename__ = "sites"
@@ -85,6 +131,10 @@ class SiteModel(Base):
     
     project = relationship("ProjectModel", back_populates="sites")
 
+    @property
+    def project_name(self):
+        return self.project.name if self.project else f"Project {self.project_id}"
+
 class NotificationModel(Base):
     __tablename__ = "notifications"
     id = Column(Integer, primary_key=True, index=True)
@@ -93,6 +143,8 @@ class NotificationModel(Base):
     message = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     is_read = Column(Boolean, default=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    recipient_role = Column(String, nullable=True)
 
 class ReportModel(Base):
     __tablename__ = "reports"
@@ -103,6 +155,18 @@ class ReportModel(Base):
     report_type = Column(String, nullable=False)  # solar, wind, suitability, investment
     content_json = Column(String, nullable=False)
 
+class AuditLogModel(Base):
+    __tablename__ = "audit_logs"
+    id = Column(Integer, primary_key=True, index=True)
+    event = Column(String, nullable=False)
+    user_email = Column(String, nullable=False)
+    ip_address = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+    status = Column(String, default="success") # success, warning, error, info
+    role = Column(String, nullable=True)
+    action = Column(String, nullable=True)
+    project_name = Column(String, nullable=True)
+
 
 # Pydantic Schemas
 class UserBase(BaseModel):
@@ -111,15 +175,25 @@ class UserBase(BaseModel):
     full_name: Optional[str] = None
     role: str = "planner"
     is_active: bool = True
-    organization: Optional[str] = "GeoEnergy Corp"
-    department: Optional[str] = "Renewable Planning"
-    designation: Optional[str] = "Senior Planner"
-    experience: Optional[str] = "5 Years"
-    phone_number: Optional[str] = "+1-555-0199"
-    country: Optional[str] = "India"
-    state: Optional[str] = "Rajasthan"
-    city: Optional[str] = "Jaipur"
+    permissions: Optional[str] = None
+    organization: Optional[str] = None
+    department: Optional[str] = None
+    designation: Optional[str] = None
+    experience: Optional[str] = None
+    phone_number: Optional[str] = None
+    phone: Optional[str] = None
+    country: Optional[str] = None
+    state: Optional[str] = None
+    city: Optional[str] = None
     profile_picture: Optional[str] = None
+    google_picture: Optional[str] = None
+    skills: Optional[str] = None
+    education: Optional[str] = None
+    linkedin: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    github: Optional[str] = None
+    github_url: Optional[str] = None
+    is_onboarded: Optional[bool] = True
     created_at: Optional[datetime] = None
     last_login: Optional[datetime] = None
 
@@ -166,6 +240,14 @@ class UserResponse(UserBase):
     class Config:
         from_attributes = True
 
+class AssignableUserResponse(BaseModel):
+    id: int
+    full_name: Optional[str] = None
+    role: str
+
+    class Config:
+        from_attributes = True
+
 class UserUpdate(BaseModel):
     email: Optional[EmailStr] = None
     full_name: Optional[str] = None
@@ -177,16 +259,32 @@ class UserUpdate(BaseModel):
     designation: Optional[str] = None
     experience: Optional[str] = None
     phone_number: Optional[str] = None
+    phone: Optional[str] = None
     country: Optional[str] = None
     state: Optional[str] = None
     city: Optional[str] = None
     profile_picture: Optional[str] = None
+    google_picture: Optional[str] = None
+    skills: Optional[str] = None
+    education: Optional[str] = None
+    linkedin: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    github: Optional[str] = None
+    github_url: Optional[str] = None
+    is_onboarded: Optional[bool] = None
 
 class Token(BaseModel):
     access_token: str
     token_type: str
     role: str
     username: str
+
+class GoogleLoginResponse(BaseModel):
+    access_token: str
+    token_type: str
+    user: Optional[UserResponse] = None
+    new_user: bool = False
+    is_onboarded: bool = True
 
 class TokenData(BaseModel):
     username: Optional[str] = None
@@ -205,6 +303,30 @@ class ProjectBase(BaseModel):
     review_comments: Optional[str] = None
     is_archived: Optional[bool] = False
     updated_at: Optional[datetime] = None
+    assigned_analyst_id: Optional[int] = None
+    assigned_manager_id: Optional[int] = None
+    assigned_administrator_id: Optional[int] = None
+    assigned_gis_analyst_id: Optional[int] = None
+    assigned_project_manager_id: Optional[int] = None
+    assignment_date: Optional[datetime] = None
+    gis_assigned_at: Optional[datetime] = None
+    manager_assigned_at: Optional[datetime] = None
+    admin_assigned_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    gis_comments: Optional[str] = None
+    manager_comments: Optional[str] = None
+    admin_comments: Optional[str] = None
+    gis_reviewed_at: Optional[datetime] = None
+    manager_reviewed_at: Optional[datetime] = None
+    admin_reviewed_at: Optional[datetime] = None
+    gis_approved_at: Optional[datetime] = None
+    manager_approved_at: Optional[datetime] = None
+    admin_approved_at: Optional[datetime] = None
+    gis_rejected_at: Optional[datetime] = None
+    manager_rejected_at: Optional[datetime] = None
+    admin_rejected_at: Optional[datetime] = None
+    milestones: Optional[str] = "[]"
+    completion_percentage: Optional[int] = 0
 
 class ProjectCreate(ProjectBase):
     pass
@@ -221,11 +343,36 @@ class ProjectUpdate(BaseModel):
     reviewer_name: Optional[str] = None
     review_comments: Optional[str] = None
     is_archived: Optional[bool] = None
+    assigned_analyst_id: Optional[int] = None
+    assigned_manager_id: Optional[int] = None
+    assigned_administrator_id: Optional[int] = None
+    assigned_gis_analyst_id: Optional[int] = None
+    assigned_project_manager_id: Optional[int] = None
+    assignment_date: Optional[datetime] = None
+    gis_assigned_at: Optional[datetime] = None
+    manager_assigned_at: Optional[datetime] = None
+    admin_assigned_at: Optional[datetime] = None
+    completed_at: Optional[datetime] = None
+    gis_comments: Optional[str] = None
+    manager_comments: Optional[str] = None
+    admin_comments: Optional[str] = None
+    gis_reviewed_at: Optional[datetime] = None
+    manager_reviewed_at: Optional[datetime] = None
+    admin_reviewed_at: Optional[datetime] = None
+    gis_approved_at: Optional[datetime] = None
+    manager_approved_at: Optional[datetime] = None
+    admin_approved_at: Optional[datetime] = None
+    gis_rejected_at: Optional[datetime] = None
+    manager_rejected_at: Optional[datetime] = None
+    admin_rejected_at: Optional[datetime] = None
+    milestones: Optional[str] = None
+    completion_percentage: Optional[int] = None
 
 class ProjectResponse(ProjectBase):
     id: int
     created_at: datetime
     owner_id: int
+    owner_name: Optional[str] = None
 
     class Config:
         from_attributes = True
@@ -270,6 +417,7 @@ class SiteResponse(SiteBase):
     wind_score: Optional[float] = None
     recommended_plant: Optional[str] = None
     analysis_date: Optional[datetime] = None
+    project_name: Optional[str] = None
 
     @field_validator('existing_infrastructure', mode='before')
     @classmethod
@@ -291,6 +439,8 @@ class NotificationResponse(BaseModel):
     message: str
     created_at: datetime
     is_read: bool
+    user_id: Optional[int] = None
+    recipient_role: Optional[str] = None
 
     class Config:
         from_attributes = True

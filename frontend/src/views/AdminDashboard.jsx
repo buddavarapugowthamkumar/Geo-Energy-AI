@@ -204,32 +204,32 @@ export default function AdminDashboard({ user, projects, sites, onRefreshData })
         </div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs font-semibold">
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Total Platform Users</span>
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Total Users</span>
             <span className="text-2xl font-black text-slate-100 block">{usersList.length}</span>
           </div>
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Active Users</span>
-            <span className="text-2xl font-black text-emerald-400 block">{usersList.filter(u => u.last_login).length}</span>
-          </div>
-          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Total Projects Portfolio</span>
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Total Projects</span>
             <span className="text-2xl font-black text-blue-400 block">{projects.length}</span>
           </div>
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Pending Review Siting</span>
-            <span className="text-2xl font-black text-yellow-500 block">{projects.filter(p => p.status === 'Submitted' || p.status === 'Under Review').length}</span>
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Pending Approvals</span>
+            <span className="text-2xl font-black text-yellow-500 block">{projects.filter(p => ['Submitted', 'GIS Review', 'Manager Review', 'Admin Review'].includes(p.status)).length}</span>
           </div>
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Completed Portfolios</span>
-            <span className="text-2xl font-black text-indigo-400 block">{projects.filter(p => p.status === 'Completed' || p.status === 'Approved').length}</span>
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Completed Projects</span>
+            <span className="text-2xl font-black text-indigo-400 block">{projects.filter(p => p.status === 'Completed').length}</span>
           </div>
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Solar Projects</span>
-            <span className="text-2xl font-black text-yellow-450 block">{projects.filter(p => p.renewable_type === 'solar').length}</span>
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Rejected Projects</span>
+            <span className="text-2xl font-black text-rose-500 block">{projects.filter(p => p.status === 'Rejected' || p.status === 'GIS Rejected' || p.status === 'Manager Rejected').length}</span>
           </div>
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
-            <span className="text-[9px] text-slate-500 uppercase font-black block">Wind Projects</span>
-            <span className="text-2xl font-black text-sky-400 block">{projects.filter(p => p.renewable_type === 'wind').length}</span>
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Predictions Sited</span>
+            <span className="text-2xl font-black text-yellow-450 block">{sites.length}</span>
+          </div>
+          <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
+            <span className="text-[9px] text-slate-500 uppercase font-black block">Solar / Wind Sites</span>
+            <span className="text-2xl font-black text-sky-400 block">{projects.filter(p => p.renewable_type !== 'hybrid').length}</span>
           </div>
           <div className="bg-slate-900/40 p-4 border border-slate-900 rounded-xl text-center space-y-1">
             <span className="text-[9px] text-slate-500 uppercase font-black block">Hybrid Siting</span>

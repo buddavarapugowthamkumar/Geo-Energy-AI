@@ -184,17 +184,27 @@ def init_db():
                 conn.execute(text("ALTER TABLE users ADD COLUMN is_active BOOLEAN DEFAULT True"))
                 
             new_user_cols = {
-                "organization": "VARCHAR(255) DEFAULT 'GeoEnergy Corp'",
-                "department": "VARCHAR(255) DEFAULT 'Renewable Planning'",
-                "designation": "VARCHAR(255) DEFAULT 'Senior Planner'",
-                "experience": "VARCHAR(255) DEFAULT '5 Years'",
-                "phone_number": "VARCHAR(255) DEFAULT '+1-555-0199'",
-                "country": "VARCHAR(255) DEFAULT 'India'",
-                "state": "VARCHAR(255) DEFAULT 'Rajasthan'",
-                "city": "VARCHAR(255) DEFAULT 'Jaipur'",
+                "organization": "VARCHAR(255)",
+                "department": "VARCHAR(255)",
+                "designation": "VARCHAR(255)",
+                "experience": "VARCHAR(255)",
+                "phone_number": "VARCHAR(255)",
+                "phone": "VARCHAR(255)",
+                "country": "VARCHAR(255)",
+                "state": "VARCHAR(255)",
+                "city": "VARCHAR(255)",
                 "profile_picture": "TEXT",
+                "google_picture": "TEXT",
+                "skills": "VARCHAR(500)",
+                "education": "VARCHAR(255)",
+                "linkedin": "VARCHAR(255)",
+                "linkedin_url": "VARCHAR(255)",
+                "github": "VARCHAR(255)",
+                "github_url": "VARCHAR(255)",
+                "is_onboarded": "BOOLEAN DEFAULT True",
                 "created_at": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
-                "last_login": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
+                "last_login": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP",
+                "permissions": "VARCHAR(1024)"
             }
             for col_name, col_def in new_user_cols.items():
                 if col_name not in user_columns:
@@ -217,12 +227,57 @@ def init_db():
                 "reviewer_name": "VARCHAR(255)",
                 "review_comments": "VARCHAR(1000)",
                 "is_archived": "BOOLEAN DEFAULT False",
+                "assigned_analyst_id": "INTEGER",
+                "assigned_manager_id": "INTEGER",
+                "assigned_administrator_id": "INTEGER",
+                "assigned_gis_analyst_id": "INTEGER",
+                "assigned_project_manager_id": "INTEGER",
+                "assignment_date": "TIMESTAMP",
+                "gis_assigned_at": "TIMESTAMP",
+                "manager_assigned_at": "TIMESTAMP",
+                "admin_assigned_at": "TIMESTAMP",
+                "completed_at": "TIMESTAMP",
+                "gis_comments": "VARCHAR(2048)",
+                "manager_comments": "VARCHAR(2048)",
+                "admin_comments": "VARCHAR(2048)",
+                "gis_reviewed_at": "TIMESTAMP",
+                "manager_reviewed_at": "TIMESTAMP",
+                "admin_reviewed_at": "TIMESTAMP",
+                "gis_approved_at": "TIMESTAMP",
+                "manager_approved_at": "TIMESTAMP",
+                "admin_approved_at": "TIMESTAMP",
+                "gis_rejected_at": "TIMESTAMP",
+                "manager_rejected_at": "TIMESTAMP",
+                "admin_rejected_at": "TIMESTAMP",
+                "milestones": "VARCHAR(2048) DEFAULT '[]'",
+                "completion_percentage": "INTEGER DEFAULT 0",
                 "updated_at": "TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
             }
             for col_name, col_def in new_project_cols.items():
                 if col_name not in project_columns:
                     print(f"Altering table projects to add column {col_name}")
                     conn.execute(text(f"ALTER TABLE projects ADD COLUMN {col_name} {col_def}"))
+
+            # Check columns of notifications table to run auto-migrations for user_id and recipient_role
+            notification_columns = [col["name"] for col in inspector.get_columns("notifications")]
+            if "user_id" not in notification_columns:
+                print("Altering table notifications to add column user_id")
+                conn.execute(text("ALTER TABLE notifications ADD COLUMN user_id INTEGER"))
+            if "recipient_role" not in notification_columns:
+                print("Altering table notifications to add column recipient_role")
+                conn.execute(text("ALTER TABLE notifications ADD COLUMN recipient_role VARCHAR(255)"))
+
+            # Check columns of audit_logs table to run auto-migrations for role, action, and project_name
+            audit_columns = [col["name"] for col in inspector.get_columns("audit_logs")]
+            if "role" not in audit_columns:
+                print("Altering table audit_logs to add column role")
+                conn.execute(text("ALTER TABLE audit_logs ADD COLUMN role VARCHAR(255)"))
+            if "action" not in audit_columns:
+                print("Altering table audit_logs to add column action")
+                conn.execute(text("ALTER TABLE audit_logs ADD COLUMN action VARCHAR(255)"))
+            if "project_name" not in audit_columns:
+                print("Altering table audit_logs to add column project_name")
+                conn.execute(text("ALTER TABLE audit_logs ADD COLUMN project_name VARCHAR(255)"))
     except Exception as migration_error:
         print(f"Database migration warning: {migration_error}")
 
@@ -239,6 +294,28 @@ def init_db():
 
         # Check if users already exist
         if db.query(UserModel).first() is not None:
+            # Ensure the default users exist
+            default_users_list = [
+                ("planner", "planner@solarwind.io", "Alex Reed (Renewable Planner)", "planner", "planner123", "Renewable Planning", "Senior Planner", "create_project,edit_own_project,delete_own_project,select_location,environmental_analysis,solar_prediction,wind_prediction,hybrid_prediction,generate_reports,submit_project"),
+                ("analyst", "analyst@solarwind.io", "Sarah Chen (GIS Analyst)", "analyst", "analyst123", "GIS & Analysis", "GIS Specialist", "view_submitted_projects,review_coordinates,validate_land_classification,validate_terrain,validate_flood_risk,validate_protected_areas,validate_airport_buffer,validate_water_bodies,add_gis_comments,approve_gis_review,reject_gis_review"),
+                ("manager", "manager@solarwind.io", "Elena Rostova (Project Manager)", "manager", "manager123", "Project Management", "Project Manager", "view_approved_gis_projects,update_workflow,update_milestones,track_progress,approve_manager_review,reject_manager_review,generate_progress_reports"),
+                ("admin", "admin@solarwind.io", "System Administrator", "admin", "admin123", "System Administration", "IT Administrator", "create_user,edit_user,delete_user,activate_user,deactivate_user,assign_roles,reset_password,view_all_projects,delete_any_project,assign_gis_analyst,assign_project_manager,final_approval,view_all_reports,view_analytics,manage_notifications")
+            ]
+            for username, email, full_name, role, password, dept, desig, perms in default_users_list:
+                u = db.query(UserModel).filter(UserModel.username == username).first()
+                if not u:
+                    u = UserModel(
+                        username=username,
+                        email=email,
+                        hashed_password=hash_password(password),
+                        full_name=full_name,
+                        role=role,
+                        department=dept,
+                        designation=desig,
+                        permissions=perms
+                    )
+                    db.add(u)
+            db.commit()
             return
             
         print("Seeding database with default users and Indian renewable sample data...")
@@ -250,28 +327,40 @@ def init_db():
                 email="planner@solarwind.io",
                 hashed_password=hash_password("planner123"),
                 full_name="Alex Reed (Renewable Planner)",
-                role="planner"
+                role="planner",
+                department="Renewable Planning",
+                designation="Senior Planner",
+                permissions="create_project,edit_own_project,delete_own_project,select_location,environmental_analysis,solar_prediction,wind_prediction,hybrid_prediction,generate_reports,submit_project"
             ),
             UserModel(
                 username="analyst",
                 email="analyst@solarwind.io",
                 hashed_password=hash_password("analyst123"),
                 full_name="Sarah Chen (GIS Analyst)",
-                role="analyst"
+                role="analyst",
+                department="GIS & Analysis",
+                designation="GIS Specialist",
+                permissions="view_submitted_projects,review_coordinates,validate_land_classification,validate_terrain,validate_flood_risk,validate_protected_areas,validate_airport_buffer,validate_water_bodies,add_gis_comments,approve_gis_review,reject_gis_review"
             ),
             UserModel(
                 username="manager",
                 email="manager@solarwind.io",
                 hashed_password=hash_password("manager123"),
                 full_name="Elena Rostova (Project Manager)",
-                role="manager"
+                role="manager",
+                department="Project Management",
+                designation="Project Manager",
+                permissions="view_approved_gis_projects,update_workflow,update_milestones,track_progress,approve_manager_review,reject_manager_review,generate_progress_reports"
             ),
             UserModel(
                 username="admin",
                 email="admin@solarwind.io",
                 hashed_password=hash_password("admin123"),
                 full_name="System Administrator",
-                role="admin"
+                role="admin",
+                department="System Administration",
+                designation="IT Administrator",
+                permissions="create_user,edit_user,delete_user,activate_user,deactivate_user,assign_roles,reset_password,view_all_projects,delete_any_project,assign_gis_analyst,assign_project_manager,final_approval,view_all_reports,view_analytics,manage_notifications"
             )
         ]
         

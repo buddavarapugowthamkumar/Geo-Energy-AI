@@ -21,37 +21,55 @@ import {
 
 export default function Sidebar({ currentView, setView, user, onLogout, unreadCount }) {
   
-  const isAdmin = user && user.role === 'admin';
+  const role = user ? user.role : 'planner';
   
-  const navItems = isAdmin ? [
-    { id: 'dashboard', label: 'Dashboard', icon: Home },
-    { id: 'users', label: 'User Management', icon: Users },
-    { id: 'admin-projects', label: 'Project Management', icon: Briefcase },
-    { id: 'admin-sites', label: 'Site Management', icon: MapPin },
-    { id: 'map', label: 'Geospatial Map', icon: Globe },
-    { id: 'environmental', label: 'Environmental Analysis', icon: Compass },
-    { id: 'solar_prediction', label: 'Solar Prediction', icon: Sun },
-    { id: 'wind_prediction', label: 'Wind Prediction', icon: Wind },
-    { id: 'hybrid_prediction', label: 'Hybrid Siting Decider', icon: Activity },
-    { id: 'analytics', label: 'Analytics', icon: TrendingUp },
-    { id: 'reports', label: 'Reports', icon: FileText },
-    { id: 'notifications', label: 'Alert Center', icon: Bell },
-    { id: 'settings', label: 'System Settings', icon: Settings },
-    { id: 'logs', label: 'Activity Logs', icon: History },
-    { id: 'profile', label: 'Profile', icon: User }
-  ] : [
-    { id: 'dashboard', label: 'Dashboard', icon: Home },
-    { id: 'map', label: 'Geospatial Map', icon: Globe },
-    { id: 'environmental', label: 'Environmental Analysis', icon: Compass },
-    { id: 'solar_prediction', label: 'Solar Prediction', icon: Sun },
-    { id: 'wind_prediction', label: 'Wind Prediction', icon: Wind },
-    { id: 'hybrid_prediction', label: 'Hybrid Siting Decider', icon: Activity },
-    { id: 'projects', label: 'Projects', icon: Briefcase },
-    { id: 'analytics', label: 'Analytics', icon: TrendingUp },
-    { id: 'reports', label: 'Reports', icon: FileText },
-    { id: 'notifications', label: 'Alert Center', icon: Bell },
-    { id: 'profile', label: 'Profile', icon: User }
-  ];
+  let navItems = [];
+  if (role === 'admin') {
+    navItems = [
+      { id: 'dashboard', label: 'Dashboard', icon: Home },
+      { id: 'users', label: 'User Management', icon: Users },
+      { id: 'admin-projects', label: 'Projects', icon: Briefcase },
+      { id: 'reports', label: 'Reports', icon: FileText },
+      { id: 'analytics', label: 'Analytics', icon: TrendingUp },
+      { id: 'logs', label: 'Audit Logs', icon: History },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'settings', label: 'Settings', icon: Settings },
+      { id: 'profile', label: 'Profile', icon: User }
+    ];
+  } else if (role === 'analyst') {
+    navItems = [
+      { id: 'dashboard', label: 'Dashboard', icon: Home },
+      { id: 'gis-reviews', label: 'GIS Reviews', icon: Briefcase },
+      { id: 'assigned-sites', label: 'Assigned Sites', icon: MapPin },
+      { id: 'map', label: 'Map Validation', icon: Globe },
+      { id: 'environmental', label: 'Environmental Review', icon: Compass },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'profile', label: 'Profile', icon: User }
+    ];
+  } else if (role === 'manager') {
+    navItems = [
+      { id: 'dashboard', label: 'Dashboard', icon: Home },
+      { id: 'projects', label: 'Projects', icon: Briefcase },
+      { id: 'workflow', label: 'Workflow', icon: Activity },
+      { id: 'milestones', label: 'Milestones', icon: Compass },
+      { id: 'reports', label: 'Reports', icon: FileText },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'profile', label: 'Profile', icon: User }
+    ];
+  } else { // planner
+    navItems = [
+      { id: 'dashboard', label: 'Dashboard', icon: Home },
+      { id: 'projects', label: 'My Projects', icon: Briefcase },
+      { id: 'map', label: 'GIS Map', icon: Globe },
+      { id: 'environmental', label: 'Environmental Analysis', icon: Compass },
+      { id: 'solar_prediction', label: 'Solar Prediction', icon: Sun },
+      { id: 'wind_prediction', label: 'Wind Prediction', icon: Wind },
+      { id: 'hybrid_prediction', label: 'Hybrid Prediction', icon: Activity },
+      { id: 'reports', label: 'Reports', icon: FileText },
+      { id: 'notifications', label: 'Notifications', icon: Bell },
+      { id: 'profile', label: 'Profile', icon: User }
+    ];
+  }
 
   return (
     <aside className="w-64 bg-[#0f172a]/95 border-r border-slate-800 flex flex-col h-screen fixed left-0 top-0 z-30 justify-between glass">

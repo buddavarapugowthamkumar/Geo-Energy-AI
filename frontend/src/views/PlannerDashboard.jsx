@@ -163,50 +163,44 @@ export default function PlannerDashboard({ user, projects, sites, onRefreshData,
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         
-        <div className="bg-[#111827]/80 border border-slate-800 p-5 rounded-2xl glass flex justify-between items-center">
-          <div>
-            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">My Projects</span>
-            <span className="text-2xl font-black text-slate-200 mt-1 block">{projects.length}</span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400">
-            <Briefcase className="w-5 h-5" />
-          </div>
+        <div className="bg-[#111827]/80 border border-slate-800 p-4 rounded-xl glass text-center">
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">My Projects</span>
+          <span className="text-xl font-black text-slate-200 mt-1 block">{projects.length}</span>
         </div>
 
-        <div className="bg-[#111827]/80 border border-slate-800 p-5 rounded-2xl glass flex justify-between items-center">
-          <div>
-            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Pending Analyses</span>
-            <span className="text-2xl font-black text-yellow-500 mt-1 block">
-              {projects.filter(p => p.status === 'Submitted' || p.status === 'Under Review').length}
-            </span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-yellow-500/10 border border-yellow-500/20 flex items-center justify-center text-yellow-400">
-            <Compass className="w-5 h-5" />
-          </div>
+        <div className="bg-[#111827]/80 border border-slate-800 p-4 rounded-xl glass text-center">
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Drafts</span>
+          <span className="text-xl font-black text-slate-400 mt-1 block">
+            {projects.filter(p => p.status === 'Draft').length}
+          </span>
         </div>
 
-        <div className="bg-[#111827]/80 border border-slate-800 p-5 rounded-2xl glass flex justify-between items-center">
-          <div>
-            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Completed Reports</span>
-            <span className="text-2xl font-black text-indigo-400 mt-1 block">
-              {projects.filter(p => p.status === 'Completed' || p.status === 'Approved').length}
-            </span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-455">
-            <CheckCircle className="w-5 h-5" />
-          </div>
+        <div className="bg-[#111827]/80 border border-slate-800 p-4 rounded-xl glass text-center">
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Submitted</span>
+          <span className="text-xl font-black text-yellow-500 mt-1 block">
+            {projects.filter(p => ['Submitted', 'GIS Review', 'Manager Review', 'Admin Review'].includes(p.status)).length}
+          </span>
         </div>
 
-        <div className="bg-[#111827]/80 border border-slate-800 p-5 rounded-2xl glass flex justify-between items-center">
-          <div>
-            <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Sited Locations</span>
-            <span className="text-2xl font-black text-emerald-450 mt-1 block">{sites.length}</span>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-            <MapPin className="w-5 h-5" />
-          </div>
+        <div className="bg-[#111827]/80 border border-slate-800 p-4 rounded-xl glass text-center">
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Approved</span>
+          <span className="text-xl font-black text-emerald-450 mt-1 block">
+            {projects.filter(p => p.status === 'Completed').length}
+          </span>
+        </div>
+
+        <div className="bg-[#111827]/80 border border-slate-800 p-4 rounded-xl glass text-center">
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Rejected</span>
+          <span className="text-xl font-black text-rose-500 mt-1 block">
+            {projects.filter(p => p.status === 'Rejected' || p.status === 'GIS Rejected' || p.status === 'Manager Rejected').length}
+          </span>
+        </div>
+
+        <div className="bg-[#111827]/80 border border-slate-800 p-4 rounded-xl glass text-center">
+          <span className="text-[9px] font-bold text-slate-500 uppercase tracking-widest block">Saved Sites</span>
+          <span className="text-xl font-black text-indigo-400 mt-1 block">{sites.length}</span>
         </div>
 
       </div>

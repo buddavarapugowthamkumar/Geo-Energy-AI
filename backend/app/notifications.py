@@ -1,7 +1,14 @@
 from sqlalchemy.orm import Session
 from .models import NotificationModel
 
-def create_system_notification(db: Session, project_id: int, notif_type: str, message: str):
+def create_system_notification(
+    db: Session, 
+    project_id: int, 
+    notif_type: str, 
+    message: str, 
+    user_id: int = None, 
+    recipient_role: str = None
+):
     """
     Creates a notification in the database.
     Types: weather, risk, suitability, system
@@ -9,7 +16,9 @@ def create_system_notification(db: Session, project_id: int, notif_type: str, me
     notif = NotificationModel(
         project_id=project_id,
         type=notif_type,
-        message=message
+        message=message,
+        user_id=user_id,
+        recipient_role=recipient_role
     )
     db.add(notif)
     db.commit()
