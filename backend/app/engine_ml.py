@@ -115,6 +115,17 @@ def load_ml_models() -> bool:
             filename = os.path.join(ml_dir, f"{name.replace(' ', '_').lower()}.joblib")
             if os.path.exists(filename):
                 _trained_models[name] = joblib.load(filename)
+                
+        # Also load from model.pkl if joblib failed or just to verify
+        model_pkl_path = os.path.join(ml_dir, "model.pkl")
+        if os.path.exists(model_pkl_path) and _best_model_name not in _trained_models:
+            import pickle
+            try:
+                with open(model_pkl_path, "rb") as f:
+                    _trained_models[_best_model_name] = pickle.load(f)
+            except Exception as e:
+                print(f"Error loading model.pkl: {e}")
+                
         return len(_trained_models) > 0
     except Exception as e:
         print(f"Error loading models from disk: {e}")
@@ -202,6 +213,15 @@ def train_ml_models() -> Dict[str, Any]:
     for name, model in _trained_models.items():
         filename = os.path.join(ml_dir, f"{name.replace(' ', '_').lower()}.joblib")
         joblib.dump(model, filename)
+        
+    # Save the best model as model.pkl using pickle
+    import pickle
+    model_pkl_path = os.path.join(ml_dir, "model.pkl")
+    try:
+        with open(model_pkl_path, "wb") as f:
+            pickle.dump(_trained_models[_best_model_name], f)
+    except Exception as e:
+        print(f"Error saving best model to model.pkl: {e}")
         
     # Save metrics
     metrics_file = os.path.join(ml_dir, "metrics.json")
@@ -335,6 +355,9 @@ def get_ml_predictions(input_data: Dict[str, float]) -> Dict[str, Any]:
         elif val < 0:
             explanations.append(f"{label} reduced score by {abs(val)}%")
             
+    r2_metric = _model_metrics.get(_best_model_name, {}).get("r2", 0.85)
+    confidence = round(max(50.0, min(99.0, r2_metric * 100.0)), 1)
+
     return {
         "active_model": _best_model_name,
         "predicted_suitability": round(pred_suitability, 1),
@@ -343,5 +366,7 @@ def get_ml_predictions(input_data: Dict[str, float]) -> Dict[str, Any]:
         "shap_values": shap_explanations,
         "explanations": explanations,
         "comparisons": comparisons,
-        "feature_importances": {feature_labels[name]: round(float(imp), 4) for name, imp in zip(_feature_names, importances)}
+        "feature_importances": {feature_labels[name]: round(float(imp), 4) for name, imp in zip(_feature_names, importances)},
+        "confidence": confidence,
+        "recommendation_score": round(pred_suitability, 1)
     }

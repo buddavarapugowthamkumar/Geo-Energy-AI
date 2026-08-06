@@ -35,10 +35,14 @@ export default function ProfileView({ user, setUser }) {
   const [department, setDepartment] = useState(user?.department || '');
   const [designation, setDesignation] = useState(user?.designation || '');
   const [experience, setExperience] = useState(user?.experience || '');
-  const [phoneNumber, setPhoneNumber] = useState(user?.phone_number || '');
+  const [phoneNumber, setPhoneNumber] = useState(user?.phone || user?.phone_number || '');
   const [country, setCountry] = useState(user?.country || '');
   const [stateVal, setStateVal] = useState(user?.state || '');
   const [city, setCity] = useState(user?.city || '');
+  const [skills, setSkills] = useState(user?.skills || '');
+  const [education, setEducation] = useState(user?.education || '');
+  const [linkedin, setLinkedin] = useState(user?.linkedin_url || user?.linkedin || '');
+  const [github, setGithub] = useState(user?.github_url || user?.github || '');
   
   // Password states
   const [password, setPassword] = useState('');
@@ -128,9 +132,16 @@ export default function ProfileView({ user, setUser }) {
         designation,
         experience,
         phone_number: phoneNumber,
+        phone: phoneNumber,
         country,
         state: stateVal,
-        city
+        city,
+        skills,
+        education,
+        linkedin,
+        linkedin_url: linkedin,
+        github,
+        github_url: github
       };
 
       if (password) {
@@ -204,18 +215,25 @@ export default function ProfileView({ user, setUser }) {
           {/* Avatar Card */}
           <div className="bg-[#111827]/80 border border-slate-800 p-6 rounded-2xl glass text-center space-y-4">
             <div className="mx-auto w-24 h-24 rounded-full bg-gradient-to-tr from-[#16A34A] via-[#0EA5E9] to-[#F59E0B] flex items-center justify-center text-white font-black text-3xl uppercase shadow-lg border-2 border-slate-700 animate-pulse">
-              {getInitials(user?.full_name || user?.username)}
+              {getInitials(fullName || user?.full_name || user?.username)}
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-slate-200">{user?.full_name || user?.username}</h3>
+              <h3 className="text-base font-extrabold text-slate-200">{fullName || user?.full_name || user?.username}</h3>
               <span className="text-[10px] text-slate-500 uppercase font-black tracking-widest mt-0.5 block">
-                {user?.designation || "Senior Planner"}
+                {designation || user?.designation || "Senior Planner"}
               </span>
             </div>
 
             <div className="pt-4 border-t border-slate-900/60 flex items-center justify-center space-x-2 text-[10px] font-bold text-slate-400">
               <ShieldCheck className="w-4 h-4 text-sky-400" />
-              <span className="uppercase tracking-wider">Level {user?.role === 'admin' ? '3 (Admin)' : '2 (Standard)'} Clearance</span>
+              <span className="uppercase tracking-wider">
+                Clearance: {
+                  user?.role === 'admin' ? 'Administrator' : 
+                  user?.role === 'analyst' ? 'GIS Analyst' : 
+                  user?.role === 'manager' ? 'Project Manager' : 
+                  'Renewable Energy Planner'
+                }
+              </span>
             </div>
           </div>
 
@@ -223,7 +241,7 @@ export default function ProfileView({ user, setUser }) {
           <div className="bg-[#111827]/80 border border-slate-800 p-6 rounded-2xl glass space-y-4">
             <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center">
               <TrendingUp className="w-4 h-4 text-[#16A34A] mr-2" />
-              Planner Activity Metrics
+              User Activity Metrics
             </h4>
 
             {isLoadingStats ? (
@@ -233,38 +251,65 @@ export default function ProfileView({ user, setUser }) {
             ) : (
               <div className="grid grid-cols-3 gap-4 text-center">
                 <div className="bg-slate-900/40 p-3 border border-slate-900 rounded-xl">
-                  <span className="text-lg font-black text-emerald-400 block">{stats.total_projects}</span>
-                  <span className="text-[9px] font-extrabold text-slate-500 uppercase tracking-widest block mt-0.5">Projects</span>
+                  <span className="text-base font-black text-emerald-400 block">{stats.total_projects}</span>
+                  <span className="text-[8px] font-extrabold text-slate-550 uppercase tracking-wider block mt-0.5">Assigned Projects</span>
                 </div>
                 <div className="bg-slate-900/40 p-3 border border-slate-900 rounded-xl">
-                  <span className="text-lg font-black text-sky-400 block">{stats.predictions_completed}</span>
-                  <span className="text-[9px] font-extrabold text-slate-500 uppercase tracking-widest block mt-0.5">Sites</span>
+                  <span className="text-base font-black text-sky-400 block">{stats.predictions_completed}</span>
+                  <span className="text-[8px] font-extrabold text-slate-550 uppercase tracking-wider block mt-0.5">Predictions Run</span>
                 </div>
                 <div className="bg-slate-900/40 p-3 border border-slate-900 rounded-xl">
-                  <span className="text-lg font-black text-amber-500 block">{stats.reports_generated}</span>
-                  <span className="text-[9px] font-extrabold text-slate-500 uppercase tracking-widest block mt-0.5">Reports</span>
+                  <span className="text-base font-black text-amber-500 block">{stats.reports_generated}</span>
+                  <span className="text-[8px] font-extrabold text-slate-550 uppercase tracking-wider block mt-0.5">Reports Got</span>
                 </div>
               </div>
             )}
           </div>
 
-          {/* Timeline details */}
-          <div className="bg-[#111827]/80 border border-slate-800 p-6 rounded-2xl glass space-y-3.5 text-xs font-semibold text-slate-350">
+          {/* Timeline & Metadata details */}
+          <div className="bg-[#111827]/80 border border-slate-800 p-6 rounded-2xl glass space-y-3.5 text-xs font-semibold text-slate-300">
             <div className="flex items-center justify-between border-b border-slate-900/60 pb-2">
-              <span className="text-slate-500 flex items-center"><Calendar className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Member Since</span>
+              <span className="text-slate-500 flex items-center"><Briefcase className="w-3.5 h-3.5 mr-1.5 text-slate-550" /> Organization</span>
+              <span className="text-slate-200">{organization || user?.organization || 'GeoEnergy Corp'}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-900/60 pb-2">
+              <span className="text-slate-500 flex items-center"><User className="w-3.5 h-3.5 mr-1.5 text-slate-550" /> Department</span>
+              <span className="text-slate-200">{department || user?.department || 'Renewable Planning'}</span>
+            </div>
+            <div className="flex items-center justify-between border-b border-slate-900/60 pb-2">
+              <span className="text-slate-500 flex items-center"><Calendar className="w-3.5 h-3.5 mr-1.5 text-slate-555" /> Member Since</span>
               <span className="text-slate-200 font-mono">
                 {user?.created_at ? new Date(user.created_at).toLocaleDateString() : '2026-01-01'}
               </span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-900/60 pb-2">
-              <span className="text-slate-500 flex items-center"><Clock className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Last Activity</span>
+              <span className="text-slate-500 flex items-center"><Clock className="w-3.5 h-3.5 mr-1.5 text-slate-555" /> Last Login</span>
               <span className="text-slate-200 font-mono">
-                {user?.last_login ? new Date(user.last_login).toLocaleTimeString() : 'Just now'}
+                {user?.last_login ? new Date(user.last_login).toLocaleString() : 'Just now'}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500 flex items-center"><Mail className="w-3.5 h-3.5 mr-1.5 text-slate-500" /> Username</span>
-              <span className="text-slate-200 font-mono">{user?.username}</span>
+            <div className="flex items-center justify-between border-b border-slate-900/60 pb-2">
+              <span className="text-slate-500 flex items-center"><ShieldCheck className="w-3.5 h-3.5 mr-1.5 text-slate-555" /> Role System</span>
+              <span className="text-emerald-400 capitalize">{user?.role}</span>
+            </div>
+          </div>
+
+          {/* Permissions Matrix badges */}
+          <div className="bg-[#111827]/80 border border-slate-800 p-6 rounded-2xl glass space-y-3">
+            <h4 className="text-xs font-black uppercase tracking-wider text-slate-400 flex items-center">
+              <ShieldCheck className="w-4 h-4 text-sky-400 mr-2" />
+              Explicit Permissions
+            </h4>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {user?.permissions ? (
+                user.permissions.split(',').map((p, idx) => (
+                  <span key={idx} className="px-2 py-0.5 rounded bg-slate-900/60 border border-slate-800 text-[9px] font-mono text-sky-350 hover:bg-slate-800 cursor-default">
+                    {p.replace(/_/g, ' ')}
+                  </span>
+                ))
+              ) : (
+                <span className="text-slate-500 text-[10px] italic">No explicit permissions configured</span>
+              )}
             </div>
           </div>
 
@@ -404,78 +449,139 @@ export default function ProfileView({ user, setUser }) {
               </div>
             </div>
 
+            {/* Row 5: Skills & Education */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Professional Skills</label>
+                <input 
+                  type="text" 
+                  value={skills}
+                  onChange={(e) => setSkills(e.target.value)}
+                  placeholder="e.g. Solar Siting, Wind Resource Analysis, GIS mapping"
+                  className="w-full rounded-lg py-2 px-3 text-xs glass-input font-bold placeholder-slate-700"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Education Background</label>
+                <input 
+                  type="text" 
+                  value={education}
+                  onChange={(e) => setEducation(e.target.value)}
+                  placeholder="e.g. M.Tech in Renewable Energy Siting"
+                  className="w-full rounded-lg py-2 px-3 text-xs glass-input font-bold placeholder-slate-700"
+                />
+              </div>
+            </div>
+
+            {/* Row 6: LinkedIn & GitHub Linkages */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">LinkedIn Profile URL</label>
+                <input 
+                  type="text" 
+                  value={linkedin}
+                  onChange={(e) => setLinkedin(e.target.value)}
+                  placeholder="https://linkedin.com/in/username"
+                  className="w-full rounded-lg py-2 px-3 text-xs glass-input font-bold placeholder-slate-700"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">GitHub Profile URL</label>
+                <input 
+                  type="text" 
+                  value={github}
+                  onChange={(e) => setGithub(e.target.value)}
+                  placeholder="https://github.com/username"
+                  className="w-full rounded-lg py-2 px-3 text-xs glass-input font-bold placeholder-slate-700"
+                />
+              </div>
+            </div>
+
             {/* Security Settings: Password update */}
-            <div className="border-t border-slate-900 pt-6 space-y-4">
-              <div className="border-b border-slate-900 pb-3">
-                <h3 className="text-sm font-extrabold text-slate-200 flex items-center">
-                  <Lock className="w-4 h-4 text-amber-500 mr-2" />
-                  Credential Updates
-                </h3>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">New Password</label>
-                  <div className="relative">
-                    <input 
-                      type={showPassword ? 'text' : 'password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg py-2 px-3 pr-10 text-xs glass-input font-bold placeholder-slate-700"
-                    />
-                    <button 
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
+            {!user?.google_picture ? (
+              <div className="border-t border-slate-900 pt-6 space-y-4">
+                <div className="border-b border-slate-900 pb-3">
+                  <h3 className="text-sm font-extrabold text-slate-200 flex items-center">
+                    <Lock className="w-4 h-4 text-amber-500 mr-2" />
+                    Credential Updates
+                  </h3>
                 </div>
-                <div className="space-y-1.5">
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Confirm Password</label>
-                  <input 
-                    type="password" 
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full rounded-lg py-2 px-3 text-xs glass-input font-bold placeholder-slate-700"
-                  />
-                </div>
-              </div>
 
-              {/* Password complexity checklist */}
-              {password && (
-                <div className="p-3 bg-slate-955/60 border border-slate-900 rounded-xl space-y-2 text-[10px] font-semibold text-slate-400 animate-fade-in">
-                  <div className="flex justify-between items-center">
-                    <span>Complexity Grade: <strong>{currentStrength.label}</strong></span>
-                    <div className="w-24 bg-slate-900 h-1.5 rounded overflow-hidden">
-                      <div className={`h-full ${currentStrength.color} ${currentStrength.width} transition-all`}></div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">New Password</label>
+                    <div className="relative">
+                      <input 
+                        type={showPassword ? 'text' : 'password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••"
+                        className="w-full rounded-lg py-2 px-3 pr-10 text-xs glass-input font-bold placeholder-slate-700"
+                      />
+                      <button 
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
                     </div>
                   </div>
-                  
-                  <div className="grid grid-cols-2 md:grid-cols-3 gap-2 border-t border-slate-900 pt-2 text-[9px] font-bold">
-                    <span className={`flex items-center ${currentPassRules.length ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.length ? '✔' : '✖'} Min 8 characters
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.upper ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.upper ? '✔' : '✖'} One uppercase letter
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.lower ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.lower ? '✔' : '✖'} One lowercase letter
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.number ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.number ? '✔' : '✖'} One number
-                    </span>
-                    <span className={`flex items-center ${currentPassRules.special ? 'text-emerald-400' : 'text-slate-600'}`}>
-                      {currentPassRules.special ? '✔' : '✖'} One special character
-                    </span>
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Confirm Password</label>
+                    <input 
+                      type="password" 
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-lg py-2 px-3 text-xs glass-input font-bold placeholder-slate-700"
+                    />
                   </div>
                 </div>
-              )}
 
-            </div>
+                {/* Password complexity checklist */}
+                {password && (
+                  <div className="p-3 bg-slate-955/60 border border-slate-900 rounded-xl space-y-2 text-[10px] font-semibold text-slate-400 animate-fade-in">
+                    <div className="flex justify-between items-center">
+                      <span>Complexity Grade: <strong>{currentStrength.label}</strong></span>
+                      <div className="w-24 bg-slate-900 h-1.5 rounded overflow-hidden">
+                        <div className={`h-full ${currentStrength.color} ${currentStrength.width} transition-all`}></div>
+                      </div>
+                    </div>
+                    
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-2 border-t border-slate-900 pt-2 text-[9px] font-bold">
+                      <span className={`flex items-center ${currentPassRules.length ? 'text-emerald-400' : 'text-slate-600'}`}>
+                        {currentPassRules.length ? '✔' : '✖'} Min 8 characters
+                      </span>
+                      <span className={`flex items-center ${currentPassRules.upper ? 'text-emerald-400' : 'text-slate-600'}`}>
+                        {currentPassRules.upper ? '✔' : '✖'} One uppercase letter
+                      </span>
+                      <span className={`flex items-center ${currentPassRules.lower ? 'text-emerald-400' : 'text-slate-600'}`}>
+                        {currentPassRules.lower ? '✔' : '✖'} One lowercase letter
+                      </span>
+                      <span className={`flex items-center ${currentPassRules.number ? 'text-emerald-400' : 'text-slate-600'}`}>
+                        {currentPassRules.number ? '✔' : '✖'} One number
+                      </span>
+                      <span className={`flex items-center ${currentPassRules.special ? 'text-emerald-400' : 'text-slate-600'}`}>
+                        {currentPassRules.special ? '✔' : '✖'} One special character
+                      </span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="border-t border-slate-900 pt-6 space-y-3">
+                <div className="border-b border-slate-900 pb-3">
+                  <h3 className="text-sm font-extrabold text-slate-200 flex items-center">
+                    <Lock className="w-4 h-4 text-slate-500 mr-2" />
+                    Credential Settings
+                  </h3>
+                </div>
+                <p className="text-[10px] text-slate-400 leading-relaxed italic bg-slate-950/40 p-4 rounded-2xl border border-slate-900">
+                  ⚠️ Google OAuth accounts cannot update passwords inside the GeoEnergy AI Platform. Passwords and credentials can only be updated directly within your Google Account settings.
+                </p>
+              </div>
+            )}
 
             {/* Action buttons */}
             <button

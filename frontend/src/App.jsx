@@ -6,6 +6,8 @@ import LoginView from './views/LoginView';
 import LandingView from './views/LandingView';
 import PlannerDashboard from './views/PlannerDashboard';
 import GisDashboard from './views/GisDashboard';
+import GisReviewsView from './views/GisReviewsView';
+import AssignedSitesView from './views/AssignedSitesView';
 import ManagerDashboard from './views/ManagerDashboard';
 import AdminDashboard from './views/AdminDashboard';
 import NotificationsView from './views/NotificationsView';
@@ -20,6 +22,9 @@ import AdminProjectsView from './views/AdminProjectsView';
 import AdminSitesView from './views/AdminSitesView';
 import ActivityLogsView from './views/ActivityLogsView';
 import AccessDeniedView from './views/AccessDeniedView';
+import CompleteProfileView from './views/CompleteProfileView';
+import ProjectDetailsView from './views/ProjectDetailsView';
+import ResetPasswordView from './views/ResetPasswordView';
 import EnvironmentalView from './pages/Environmental/EnvironmentalView';
 import SolarPredictionView from './pages/SolarPrediction/SolarPredictionView';
 import WindPredictionView from './pages/WindPrediction/WindPredictionView';
@@ -28,7 +33,15 @@ import { Shield, Sparkles, User } from 'lucide-react';
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [currentView, setView] = useState('dashboard');
+  const [currentView, setViewInternal] = useState('dashboard');
+  const [selectedProjectId, setSelectedProjectId] = useState(null);
+
+  const setView = (viewName, projId = null) => {
+    setViewInternal(viewName);
+    if (projId !== null) {
+      setSelectedProjectId(projId);
+    }
+  };
   const [projects, setProjects] = useState([]);
   const [sites, setSites] = useState([]);
   const [notifications, setNotifications] = useState([]);
@@ -57,13 +70,19 @@ export default function App() {
     if (isInitializing) return;
 
     if (user) {
-      // Logged in users automatically redirect to /dashboard
-      if (path === '/' || path === '/login' || path === '/register') {
-        navigate('/dashboard');
+      if (user.is_onboarded === false) {
+        if (path !== '/complete-profile') {
+          navigate('/complete-profile');
+        }
+      } else {
+        // Logged in and onboarded users automatically redirect to /dashboard
+        if (path === '/' || path === '/login' || path === '/register' || path === '/complete-profile') {
+          navigate('/dashboard');
+        }
       }
     } else {
-      // Unauthenticated users trying to access dashboard redirect to /login
-      if (path === '/dashboard') {
+      // Unauthenticated users trying to access dashboard or complete-profile redirect to /login
+      if (path === '/dashboard' || path === '/complete-profile') {
         navigate('/login');
       }
     }
@@ -124,8 +143,14 @@ export default function App() {
 
   const handleLoginSuccess = (userData) => {
     setUser(userData);
-    setView('dashboard');
-    navigate('/dashboard');
+    console.log("[GOOGLE AUTH DEBUG] handleLoginSuccess called. userData.is_onboarded:", userData?.is_onboarded);
+    if (userData && userData.is_onboarded === false) {
+      setView('complete-profile');
+      navigate('/complete-profile');
+    } else {
+      setView('dashboard');
+      navigate('/dashboard');
+    }
   };
 
   const handleLogout = () => {
@@ -167,15 +192,30 @@ export default function App() {
     return <LoginView initialIsLogin={false} onLoginSuccess={handleLoginSuccess} navigate={navigate} />;
   }
 
+  // Reset Password Page: /reset-password
+  if (path.startsWith('/reset-password') && !user) {
+    return <ResetPasswordView navigate={navigate} />;
+  }
+
   // Fallback for unauthenticated paths
   if (!user) {
     return <LandingView navigate={navigate} />;
   }
 
+  // Force onboarding if logged in but not onboarded (safeguard)
+  if (user && user.is_onboarded === false) {
+    return <CompleteProfileView user={user} onOnboardingSuccess={handleLoginSuccess} navigate={navigate} />;
+  }
+
   // Dashboard Page: /dashboard (renders sidebar and sub-views switcher)
   const unreadCount = notifications.filter(n => !n.is_read).length;
-  const adminViews = ['users', 'admin-projects', 'admin-sites', 'settings', 'logs'];
-  const isAccessDenied = adminViews.includes(currentView) && user.role !== 'admin';
+  const roleAllowedViews = {
+    admin: ['dashboard', 'users', 'admin-projects', 'reports', 'analytics', 'logs', 'notifications', 'settings', 'profile', 'project-details'],
+    planner: ['dashboard', 'projects', 'map', 'environmental', 'solar_prediction', 'wind_prediction', 'hybrid_prediction', 'reports', 'notifications', 'profile', 'project-details'],
+    analyst: ['dashboard', 'gis-reviews', 'assigned-sites', 'map', 'environmental', 'notifications', 'profile', 'project-details'],
+    manager: ['dashboard', 'projects', 'workflow', 'milestones', 'reports', 'notifications', 'profile', 'project-details']
+  };
+  const isAccessDenied = user && !roleAllowedViews[user.role]?.includes(currentView);
 
   return (
     <div className="min-h-screen bg-[#0b0f19] text-slate-100 flex">
@@ -220,6 +260,20 @@ export default function App() {
                     sites={sites} 
                     onRefreshData={refreshData} 
                   />
+                ) : user.role === 'analyst' ? (
+                  <GisDashboard 
+                    user={user} 
+                    projects={projects} 
+                    setView={setView}
+                  />
+                ) : user.role === 'manager' ? (
+                  <ManagerDashboard 
+                    user={user} 
+                    projects={projects} 
+                    sites={sites} 
+                    onRefreshData={refreshData} 
+                    setView={setView}
+                  />
                 ) : (
                   <PlannerDashboard 
                     user={user} 
@@ -229,6 +283,43 @@ export default function App() {
                     setView={setView}
                   />
                 )
+              )}
+
+              {currentView === 'gis-reviews' && (
+                <GisReviewsView 
+                  user={user} 
+                  projects={projects}
+                  onRefreshData={refreshData}
+                />
+              )}
+
+              {currentView === 'assigned-sites' && (
+                <AssignedSitesView 
+                  user={user} 
+                  projects={projects}
+                />
+              )}
+
+              {currentView === 'workflow' && (
+                <ManagerDashboard 
+                  user={user} 
+                  projects={projects} 
+                  sites={sites} 
+                  onRefreshData={refreshData} 
+                  setView={setView}
+                  initialSection="workflow"
+                />
+              )}
+
+              {currentView === 'milestones' && (
+                <ManagerDashboard 
+                  user={user} 
+                  projects={projects} 
+                  sites={sites} 
+                  onRefreshData={refreshData} 
+                  setView={setView}
+                  initialSection="milestones"
+                />
               )}
 
               {currentView === 'users' && (
@@ -272,6 +363,7 @@ export default function App() {
                   projects={projects}
                   sites={sites}
                   onRefreshData={refreshData}
+                  setView={setView}
                 />
               )}
 
@@ -325,6 +417,16 @@ export default function App() {
                   notifications={notifications} 
                   projects={projects}
                   onRefreshData={refreshData} 
+                />
+              )}
+
+              {currentView === 'project-details' && (
+                <ProjectDetailsView
+                  projectId={selectedProjectId}
+                  user={user}
+                  sites={sites}
+                  setView={setView}
+                  onRefreshData={refreshData}
                 />
               )}
 

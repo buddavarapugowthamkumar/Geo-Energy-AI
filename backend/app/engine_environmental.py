@@ -73,6 +73,27 @@ def fetch_open_meteo_weather(lat: float, lon: float) -> Dict[str, Any]:
     except Exception:
         return {}
 
+def fetch_nasa_power_data(lat: float, lon: float) -> Dict[str, Any]:
+    url = f"https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN,WS50M,T2M&community=RE&longitude={lon}&latitude={lat}&format=JSON"
+    req = urllib.request.Request(url, headers={"User-Agent": "SolarWindPlatform/1.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=3) as res:
+            data = json.loads(res.read().decode('utf-8'))
+            params = data.get("properties", {}).get("parameter", {})
+            
+            solar_ann = params.get("ALLSKY_SFC_SW_DWN", {}).get("ANN")
+            wind_ann = params.get("WS50M", {}).get("ANN")
+            temp_ann = params.get("T2M", {}).get("ANN")
+            
+            return {
+                "nasa_solar_irradiance": float(solar_ann) if solar_ann is not None else None,
+                "nasa_wind_speed": float(wind_ann) if wind_ann is not None else None,
+                "nasa_temperature": float(temp_ann) if temp_ann is not None else None
+            }
+    except Exception as e:
+        print(f"NASA POWER API error: {e}")
+        return {}
+
 def simulate_location_details(lat: float, lon: float) -> Dict[str, Any]:
     coord_hash = int(abs(lat * 1000) + abs(lon * 1000))
     random.seed(coord_hash)
@@ -199,13 +220,23 @@ def get_environmental_and_gis_data(lat: float, lon: float) -> Dict[str, Any]:
     sunset = weather["sunset"]
     uv_index = weather["uv_index"]
     
+    # NASA POWER API integration
+    nasa = fetch_nasa_power_data(lat, lon)
+    if nasa.get("nasa_solar_irradiance") is not None:
+        solar_irradiance = round(nasa["nasa_solar_irradiance"], 2)
+    else:
+        lat_rad = math.radians(lat)
+        base_ghi = 1.8 + 5.2 * math.cos(lat_rad)
+        solar_irradiance = base_ghi * (1.0 - 0.7 * (cloud_cover / 100.0) ** 1.5)
+        solar_irradiance = round(max(1.0, min(8.0, solar_irradiance)), 2)
+        
+    if nasa.get("nasa_wind_speed") is not None:
+        wind_speed = round(nasa["nasa_wind_speed"], 2)
+        
+    if nasa.get("nasa_temperature") is not None:
+        temp = round(nasa["nasa_temperature"], 2)
+        
     # 3. Simulate high-fidelity solar/wind resources globally
-    # Solar GHI in kWh/m2/day.
-    lat_rad = math.radians(lat)
-    base_ghi = 1.8 + 5.2 * math.cos(lat_rad)
-    solar_irradiance = base_ghi * (1.0 - 0.7 * (cloud_cover / 100.0) ** 1.5)
-    solar_irradiance = round(max(1.0, min(8.0, solar_irradiance)), 2)
-    
     # Peak Sun Hours matches GHI numerically
     peak_sun_hours = solar_irradiance
     
